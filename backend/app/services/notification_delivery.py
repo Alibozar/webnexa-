@@ -59,6 +59,12 @@ async def deliver_notification(db: AsyncSession, notification_id, *,
     except Exception as exc:
         item.attempts += 1
         item.last_error = str(exc)[:1000]
-        item.status = "dead_letter" if item.attempts >= MAX_ATTEMPTS else "retry"
+        if item.attempts >= MAX_ATTEMPTS:
+            item.status = "dead_letter"
+            item.next_attempt_at = None
+        else:
+            item.status = "retry"
+            delay_seconds = min(3600, 30 * (2 ** (item.attempts - 1)))
+            item.next_attempt_at = datetime.now(timezone.utc) + __import__("datetime").timedelta(seconds=delay_seconds)
         await db.commit()
         return item.status
