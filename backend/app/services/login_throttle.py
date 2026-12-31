@@ -59,6 +59,8 @@ async def record_login_failure(db: AsyncSession, username: str, client_host: str
     await db.commit()
 
 async def clear_login_failures(db: AsyncSession, username: str, client_host: str) -> None:
-    account_key, ip_key = _keys(username, client_host)
-    await db.execute(delete(LoginAttempt).where(LoginAttempt.key_hash.in_([account_key, ip_key])))
+    # A successful login resets only this account's failures. Keep the IP counter:
+    # deleting it here would let one valid account erase shared-IP abuse history.
+    account_key, _ip_key = _keys(username, client_host)
+    await db.execute(delete(LoginAttempt).where(LoginAttempt.key_hash == account_key))
     await db.commit()
