@@ -1,5 +1,5 @@
 """Fail-closed dispatcher for explicitly opted-in, verified notification channels."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.notifications import Notification
@@ -65,6 +65,6 @@ async def deliver_notification(db: AsyncSession, notification_id, *,
         else:
             item.status = "retry"
             delay_seconds = min(3600, 30 * (2 ** (item.attempts - 1)))
-            item.next_attempt_at = datetime.now(timezone.utc) + __import__("datetime").timedelta(seconds=delay_seconds)
+            item.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=delay_seconds)
         await db.commit()
         return item.status
