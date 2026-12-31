@@ -5,7 +5,6 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Currency = Annotated[str, StringConstraints(to_upper=True, pattern="^(UZS|USD|EUR|RUB)$")]
-Money = Field(gt=0, max_digits=18, decimal_places=2)
 
 class QuoteItemCreate(BaseModel):
     description: str = Field(min_length=2, max_length=240)
@@ -21,6 +20,9 @@ class QuoteCreate(BaseModel):
     valid_until: date | None = None
     notes: str | None = Field(default=None, max_length=5000)
     items: list[QuoteItemCreate] = Field(min_length=1, max_length=100)
+
+class QuoteStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(sent|accepted|rejected|expired)$")
 
 class QuoteRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
