@@ -19,7 +19,10 @@ class FakeSession:
         return False
 
     async def scalar(self, statement):
-        return self.item
+        params = statement.compile().params
+        if self.item.claim_token in params.values():
+            return self.item
+        return None
 
     async def commit(self):
         self.commits += 1
