@@ -120,3 +120,89 @@ async def create_in_app_notification(payload: NotificationCreate,
     await db.commit()
     await db.refresh(item)
     return item
+
+# Operational endpoints are restricted to users with USERS_WRITE (owner/admin).
+# They intentionally omit notification content, recipient identifiers and destinations.
+@router.get("/ops/summary")
+async def notification_ops_summary(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_WRITE))],
+):
+    rows = (await db.execute(
+        select(Notification.channel, Notification.status, func.count())
+        .where(Notification.channel.in_({"email", "telegram"}))
+        .group_by(Notification.channel, Notification.status)
+    )).all()
+    by_channel: dict[str, dict[str, int]] = {"email": {}, "telegram": {}}
+    totals: dict[str, int] = {}
+    for channel, status_value, count in rows:
+        by_channel.setdefault(channel, {})[status_value] = count
+        totals[status_value] = totals.get(status_value, 0) + count
+    return {"channels": by_channel, "totals": totals}
+
+
+@router.get("/ops/dead-letter")
+async def notification_dead_letters(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_WRITE))],
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    result = await db.execute(
+        select(Notification)
+        .where(
+            Notification.channel.in_({"email", "telegram"}),
+            Notification.status == "dead_letter",
+        )
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+        .limit(limit).offset(offset)
+    )
+    items = list(result.scalars().all())
+    return {
+        "items": [
+            {
+                "id": str(item.id),
+                "channel": item.channel,
+                "event_type": item.event_type,
+                "status": item.status,
+                "attempts": item.attempts,
+                "error_present": bool(item.last_error),
+                "created_at": item.created_at,
+                "next_attempt_at": item.next_attempt_at,
+            }
+            for item in items
+        ],
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.post("/ops/dead-letter/{notification_id}/requeue")
+async def requeue_dead_letter(
+    notification_id: UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    actor: Annotated[User, Depends(require_permission(Permission.USERS_WRITE))],
+):
+    result = await db.execute(
+        update(Notification)
+        .where(
+            Notification.id == notification_id,
+            Notification.channel.in_({"email", "telegram"}),
+            Notification.status == "dead_letter",
+        )
+        .values(
+            status="queued",
+            attempts=0,
+            last_error=None,
+            next_attempt_at=None,
+            delivered_at=None,
+        )
+        .returning(Notification.id)
+    )
+    requeued_id = result.scalar_one_or_none()
+    if requeued_id is None:
+        await db.rollback()
+        raise HTTPException(status_code=404, detail="Dead-letter notification not found")
+    await db.commit()
+    return {"id": str(requeued_id), "status": "queued"}
+
