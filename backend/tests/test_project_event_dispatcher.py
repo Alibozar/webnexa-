@@ -1,6 +1,12 @@
 import pytest
 
-from app.services.project_event_dispatcher import _notification_content, process_project_event_batch
+from uuid import uuid4
+
+from app.services.project_event_dispatcher import (
+    _notification_content,
+    _parse_event_payload,
+    process_project_event_batch,
+)
 
 
 def test_project_status_event_maps_to_notification():
@@ -39,3 +45,28 @@ def test_unknown_event_type_is_rejected():
 async def test_dispatch_batch_rejects_invalid_size():
     with pytest.raises(ValueError, match="batch_size"):
         await process_project_event_batch(0)
+
+
+
+def test_event_payload_deduplicates_and_parses_recipient_uuids():
+    recipient = uuid4()
+    parsed, data = _parse_event_payload({
+        "schema_version": 1,
+        "recipient_ids": [str(recipient), str(recipient)],
+        "data": {"project_name": "WEBNEXA"},
+    })
+    assert parsed == [recipient]
+    assert data == {"project_name": "WEBNEXA"}
+
+
+@pytest.mark.parametrize("payload", [
+    None,
+    {"schema_version": True, "recipient_ids": [str(uuid4())], "data": {}},
+    {"schema_version": 2, "recipient_ids": [str(uuid4())], "data": {}},
+    {"schema_version": 1, "recipient_ids": [], "data": {}},
+    {"schema_version": 1, "recipient_ids": ["not-a-uuid"], "data": {}},
+    {"schema_version": 1, "recipient_ids": [str(uuid4())], "data": []},
+])
+def test_invalid_event_payload_is_rejected(payload):
+    with pytest.raises((ValueError, TypeError)):
+        _parse_event_payload(payload)
