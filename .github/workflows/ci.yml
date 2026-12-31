@@ -56,6 +56,18 @@ jobs:
       - name: Run backend test suite
         run: pytest -q --asyncio-mode=auto
 
+  backend-container:
+    name: Backend container build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build --tag webnexa-backend:ci ./backend
+      - name: Assert image runtime user is non-root
+        run: |
+          test "$(docker image inspect webnexa-backend:ci --format '{{.Config.User}}')" = "10001:10001"
+
   frontend-quality:
     name: Frontend lint and production build
     runs-on: ubuntu-latest
