@@ -52,6 +52,8 @@ def test_event_payload_deduplicates_and_parses_recipient_uuids():
     recipient = uuid4()
     parsed, data = _parse_event_payload({
         "schema_version": 1,
+        "producer": "project-service",
+        "aggregate_id": str(uuid4()),
         "recipient_ids": [str(recipient), str(recipient)],
         "data": {"project_name": "WEBNEXA"},
     })
@@ -61,11 +63,12 @@ def test_event_payload_deduplicates_and_parses_recipient_uuids():
 
 @pytest.mark.parametrize("payload", [
     None,
-    {"schema_version": True, "recipient_ids": [str(uuid4())], "data": {}},
-    {"schema_version": 2, "recipient_ids": [str(uuid4())], "data": {}},
-    {"schema_version": 1, "recipient_ids": [], "data": {}},
-    {"schema_version": 1, "recipient_ids": ["not-a-uuid"], "data": {}},
-    {"schema_version": 1, "recipient_ids": [str(uuid4())], "data": []},
+    {"schema_version": True, "producer": "project-service", "aggregate_id": str(uuid4()), "recipient_ids": [str(uuid4())], "data": {}},
+    {"schema_version": 2, "producer": "project-service", "aggregate_id": str(uuid4()), "recipient_ids": [str(uuid4())], "data": {}},
+    {"schema_version": 1, "producer": "project-service", "aggregate_id": str(uuid4()), "recipient_ids": [], "data": {}},
+    {"schema_version": 1, "producer": "project-service", "aggregate_id": str(uuid4()), "recipient_ids": ["not-a-uuid"], "data": {}},
+    {"schema_version": 1, "producer": "project-service", "aggregate_id": str(uuid4()), "recipient_ids": [str(uuid4())], "data": []},
+    {"schema_version": 1, "producer": "unknown-service", "aggregate_id": str(uuid4()), "recipient_ids": [str(uuid4())], "data": {}},
 ])
 def test_invalid_event_payload_is_rejected(payload):
     with pytest.raises((ValueError, TypeError)):
