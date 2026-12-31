@@ -21,7 +21,7 @@ From the backend working directory, each workload can now be launched independen
 This is process-entrypoint separation, not independent microservice extraction. All three workers still use the shared backend database/session infrastructure and existing domain tables. Provider adapters and settings remain shared. No Docker Compose/service topology, deployment manifests, production environment, schema, or migration was changed. The existing combined worker remains available and should not be run alongside the new entrypoints for the same workloads, because that would create competing consumers (leases reduce concurrent claims but do not make duplicate worker fleets operationally desirable).
 
 ## Verification
-A focused automated test was added. GitHub Actions is the authoritative verification for this commit; results are recorded after the workflow completes. No local test execution is claimed in this report.
+A focused automated test was added. GitHub Actions is the authoritative verification for the final phase commit. Earlier per-file push runs were cancelled by the workflow concurrency policy as subsequent phase files were committed; the final report commit triggers a consolidated run. No local test execution is claimed in this report.
 
 ## Follow-up
 1. Add dedicated per-worker settings for poll interval and batch size if operationally required.
