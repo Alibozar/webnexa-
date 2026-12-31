@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 from typing import Annotated
 
 PortalUsername = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=80, pattern=r"^[a-zA-Z0-9_.-]+$")]
@@ -8,7 +8,7 @@ PortalUsername = Annotated[str, StringConstraints(strip_whitespace=True, min_len
 class ClientPortalUserCreate(BaseModel):
     client_id: UUID
     username: PortalUsername
-    email: str = Field(min_length=5, max_length=254)
+    email: EmailStr
     full_name: str = Field(min_length=2, max_length=160)
     password: str = Field(min_length=12, max_length=128)
 
