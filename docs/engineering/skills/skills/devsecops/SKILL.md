@@ -4,6 +4,9 @@ version: 2.2
 ---
 # DevSecOps
 
+## Purpose
+Define and verify secure software delivery controls across source code, dependencies, CI workflows, build artifacts, containers, and release processes. Ensure security gates are evidence-backed, least-privilege, and fail safely without exposing production secrets.
+
 ## Responsibilities
 - Own CI security gates, dependency/image scanning, secret detection, artifact integrity, and release security evidence.
 - Coordinate SBOM and provenance with software-supply-chain engineering.
