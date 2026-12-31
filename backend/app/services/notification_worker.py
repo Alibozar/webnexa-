@@ -136,6 +136,12 @@ async def process_notification_batch(batch_size: int | None = None) -> dict[str,
             break
         outcome = await _deliver_claim(claim)
         counts[outcome] = counts.get(outcome, 0) + 1
+        if outcome == "dead_letter":
+            logger.error("Notification moved to dead-letter: notification_id=%s", claim[0])
+        elif outcome == "retry":
+            logger.warning("Notification scheduled for retry: notification_id=%s", claim[0])
+        elif outcome == "claim_lost":
+            logger.warning("Notification claim lost before completion: notification_id=%s", claim[0])
     return counts
 
 
