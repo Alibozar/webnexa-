@@ -17,3 +17,11 @@ def test_project_event_outbox_dispatch_indexes_are_registered():
     names = {index.name for index in ProjectEventOutbox.__table__.indexes}
     assert "ix_project_event_outbox_dispatch" in names
     assert "ix_project_event_outbox_claimed_until" in names
+
+
+
+def test_notification_event_key_has_database_uniqueness_constraint():
+    from app.models.notifications import Notification
+
+    column = Notification.__table__.c.event_key
+    assert column.unique is True
