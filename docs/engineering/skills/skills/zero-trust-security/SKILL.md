@@ -4,6 +4,9 @@ version: 2.2
 ---
 # Zero Trust Security
 
+## Purpose
+Define and assess identity-centered access controls for users, workloads, services, and sensitive resources. Reduce implicit trust through explicit verification, least privilege, segmentation, credential lifecycle controls, and evidence-backed authorization decisions.
+
 ## Responsibilities
 - Own explicit verification, least privilege, resource-centric policy, segmentation, workload identity, and continuous evaluation.
 - Coordinate authentication with identity engineering and authorization with RBAC.
