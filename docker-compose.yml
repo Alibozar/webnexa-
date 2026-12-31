@@ -116,6 +116,8 @@ secrets:
     file: ${WEBNEXA_SECRETS_DIR:-./secrets}/telegram_bot_token
   telegram_webhook_secret:
     file: ${WEBNEXA_SECRETS_DIR:-./secrets}/telegram_webhook_secret
+  verification_token_encryption_key:
+    file: ${WEBNEXA_SECRETS_DIR:-./secrets}/verification_token_encryption_key
 
 networks:
   internal:
