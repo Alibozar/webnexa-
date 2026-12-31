@@ -56,7 +56,7 @@ services:
     expose: ["8000"]
     networks: [internal]
 
-  worker:
+  notification-delivery-worker:
     build:
       context: ./backend
     restart: unless-stopped
@@ -80,13 +80,65 @@ services:
         target: database_password
       - smtp_password
       - telegram_bot_token
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: ["python", "-m", "app.services.notification_delivery_worker"]
+    networks: [internal]
+
+  project-event-worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      DB_HOST: db
+      DB_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NOTIFICATION_WORKER_POLL_SECONDS: ${NOTIFICATION_WORKER_POLL_SECONDS:-3}
+    secrets:
+      - source: postgres_password
+        target: database_password
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: ["python", "-m", "app.services.project_event_worker"]
+    networks: [internal]
+
+  verification-email-worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      DB_HOST: db
+      DB_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      NOTIFICATION_WORKER_POLL_SECONDS: ${NOTIFICATION_WORKER_POLL_SECONDS:-3}
+    secrets:
+      - source: postgres_password
+        target: database_password
+      - smtp_password
       - verification_token_encryption_key
     depends_on:
       db:
         condition: service_healthy
       api:
         condition: service_started
-    command: ["python", "-m", "app.services.notification_worker"]
+    command: ["python", "-m", "app.services.verification_email_worker"]
     networks: [internal]
 
   web:
