@@ -1,7 +1,7 @@
 import pytest
 from decimal import Decimal
 from pydantic import ValidationError
-from app.schemas.billing import QuoteCreate, QuoteItemCreate, InvoiceCreate, PaymentCreate
+from app.schemas.billing import QuoteCreate, QuoteItemCreate, InvoiceCreate, PaymentCreate, QuoteStatusUpdate
 
 def test_quote_requires_at_least_one_item():
     with pytest.raises(ValidationError):
@@ -22,3 +22,11 @@ def test_payment_amount_must_be_positive():
 def test_currency_is_restricted():
     with pytest.raises(ValidationError):
         QuoteCreate(client_id="00000000-0000-0000-0000-000000000001", number="Q-1", currency="XYZ", items=[{"description":"Design", "quantity":1, "unit_price":10}])
+
+@pytest.mark.parametrize("state", ["sent", "accepted", "rejected", "expired"])
+def test_quote_status_transition_schema_accepts_supported_targets(state):
+    assert QuoteStatusUpdate(status=state).status == state
+
+def test_quote_status_transition_schema_rejects_converted_target():
+    with pytest.raises(ValidationError):
+        QuoteStatusUpdate(status="converted")
