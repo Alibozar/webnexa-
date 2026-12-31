@@ -20,7 +20,18 @@ async def attempt_sessions():
 
     engine = create_async_engine(url, pool_pre_ping=True)
     async with engine.begin() as conn:
-        await conn.execute(text("CREATE TABLE IF NOT EXISTS users (id UUID PRIMARY KEY)"))
+        await conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS users (
+                id UUID PRIMARY KEY,
+                username VARCHAR(80) UNIQUE NOT NULL,
+                email VARCHAR(255) UNIQUE NOT NULL,
+                full_name VARCHAR(180) NOT NULL,
+                hashed_password VARCHAR(255) NOT NULL,
+                role VARCHAR(40) NOT NULL,
+                is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                is_superuser BOOLEAN NOT NULL DEFAULT FALSE
+            )
+        """))
         await conn.run_sync(Notification.__table__.create, checkfirst=True)
         await conn.run_sync(NotificationDeliveryAttempt.__table__.create, checkfirst=True)
 
