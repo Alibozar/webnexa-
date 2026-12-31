@@ -1,2 +1,4 @@
 from app.models.lead import Lead
-__all__ = ["Lead"]
+from app.models.user import User
+
+__all__ = ["Lead", "User"]
