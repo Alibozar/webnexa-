@@ -6,9 +6,10 @@ from app.models.project import Project, ProjectTask
 from app.models.billing import Quote, QuoteItem, Invoice, Payment
 from app.models.contracts import Contract, WorkOrder
 from app.models.portal import PortalComment
+from app.models.documents import ProjectDocument, DocumentVersion, DocumentAuditEvent
 
 __all__ = [
     "Lead", "User", "Client", "CRMActivity", "Project", "ProjectTask",
     "Quote", "QuoteItem", "Invoice", "Payment", "Contract", "WorkOrder",
-    "PortalComment",
+    "PortalComment", "ProjectDocument", "DocumentVersion", "DocumentAuditEvent",
 ]
