@@ -55,7 +55,7 @@ async def process_verification_email_batch(batch_size: int = 20) -> dict[str, in
                 break
             try:
                 token = decrypt_verification_token(row.token_ciphertext)
-                body = f"Verification token: {token}\\n\\nUse this token at the authenticated verification endpoint. It expires soon and can be used once."
+                body = f"Verification token: {token}\n\nUse this token at the authenticated verification endpoint. It expires soon and can be used once."
                 await SMTPEmailProvider().send(row.recipient, "WEBNEXA email verification", body)
                 row.status = "delivered"
                 row.delivered_at = datetime.now(timezone.utc)
