@@ -3,7 +3,7 @@ import asyncio
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from app.core.config import settings
 from app.db import SessionLocal
 from app.models.notifications import Notification
@@ -87,7 +87,7 @@ async def _create_delivery_attempt(notification_id, channel):
             return None
         attempt = NotificationDeliveryAttempt(
             notification_id=notification_id,
-            attempt_number=item.attempts + 1,
+            attempt_number=(await db.scalar(\n                select(func.coalesce(func.max(NotificationDeliveryAttempt.attempt_number), 0) + 1)\n                .where(NotificationDeliveryAttempt.notification_id == notification_id)\n            )),
             channel=channel,
             provider="smtp" if channel == "email" else "telegram",
             status="started",
