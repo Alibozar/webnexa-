@@ -2,7 +2,7 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0013_verified_notification_destinations"
+revision = "0013_verified_dest"
 down_revision = "0012_notification_preferences"
 branch_labels = None
 depends_on = None
