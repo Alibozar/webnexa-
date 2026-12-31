@@ -30,6 +30,7 @@ export function ContactForm({ locale }: { locale: Locale }) {
           brief: form.get("brief") || null,
           preferred_locale: locale,
           consent: form.get("consent") === "on",
+          company_website: form.get("company_website"),
         }),
       });
       if (!response.ok) throw new Error("Request failed");
@@ -46,6 +47,7 @@ export function ContactForm({ locale }: { locale: Locale }) {
     <h1>{t.title}</h1>
     <p className="lead">{t.intro}</p>
     <form className="form" onSubmit={submit}>
+      <label aria-hidden="true" className="sr-only">Website<input name="company_website" tabIndex={-1} autoComplete="off" /></label>
       <label>{t.name}<input name="name" autoComplete="name" placeholder={t.placeholderName} minLength={2} maxLength={120} required /></label>
       <label>{t.contact}<input name="contact" autoComplete="tel" placeholder={t.placeholderContact} minLength={5} maxLength={180} required /></label>
       <label>{t.service}<input name="service" placeholder={t.placeholderService} maxLength={100} /></label>
