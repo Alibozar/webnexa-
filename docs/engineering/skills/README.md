@@ -1,7 +1,7 @@
 # WEBNEXA Enterprise Skills Framework
 
 Version: 2.1  
-Status: Integration bootstrap
+Status: 35 modules imported; CI validation enabled
 
 This directory is the repository-owned entry point for the enterprise engineering skills framework. The source package contains 35 skill modules. The modules must be added as individual `skills/<slug>/SKILL.md` files before the framework can be considered fully integrated.
 
@@ -18,9 +18,9 @@ This directory is the repository-owned entry point for the enterprise engineerin
 
 - `MASTER_SKILLS.md`: routing and execution rules.
 - `REPOSITORY_CAPABILITY_REGISTER.md`: evidence-based repository capability status.
-- `skills/<slug>/SKILL.md`: individual skill modules (pending full import from the 2.1 package).
-- `templates/`: ADR, phase report, and acceptance-criteria templates (pending import).
+- `skills/<slug>/SKILL.md`: 35 individual skill modules.
+- `templates/`: ADR, phase report, and acceptance-criteria templates are defined in the distributable package.
 
 ## Integration status
 
-The repository entry point and routing rules are being established. This is not yet a complete import of the 35 modules. The distributable 2.1 archive remains the source package until all files are committed and validated.
+All 35 skill module paths have been imported into the repository. The CI validator enforces module count, frontmatter names, directory/name consistency, unique names, and required sections. Individual module content is a repository-maintained operational version aligned to the 2.1 framework; it is not byte-for-byte verified against the ZIP archive.
