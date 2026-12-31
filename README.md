@@ -4,7 +4,10 @@ This repository contains the WEBNEXA project package through Phase 13.
 
 ## Project package
 
-Download the complete source package from the repository:
+The complete source is available in [`webnexa-enterprise-phase13/`](./webnexa-enterprise-phase13/).
+To run the application, follow the setup instructions in that directory's README.
+
+The original archive is also available here:
 
 - [WEBNEXA Enterprise Accounting, Tax & Payroll — Phase 13 ZIP](./WEBNEXA-Enterprise-Accounting-Tax-Payroll-Phase13(1).zip)
 
