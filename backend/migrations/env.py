@@ -11,12 +11,12 @@ from app.models import (  # noqa: F401
     Lead, User, Client, CRMActivity, Project, ProjectTask, ProjectEventOutbox,
     Quote, QuoteItem, Invoice, Payment, Contract, WorkOrder, PortalComment,
     ProjectDocument, DocumentVersion, DocumentAuditEvent, Notification,
-    NotificationPreference, NotificationVerificationChallenge, LoginAttempt, TelegramWebhookUpdate, VerificationEmailOutbox,
+    NotificationDeliveryAttempt, NotificationPreference, NotificationVerificationChallenge,
+    LoginAttempt, TelegramWebhookUpdate, VerificationEmailOutbox,
 )
 
 config = context.config
 database_url = settings.resolved_database_url
-# Alembic's ConfigParser treats percent signs as interpolation markers.
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
