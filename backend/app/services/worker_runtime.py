@@ -29,6 +29,7 @@ def _write_heartbeat() -> None:
 async def run_worker_loop(
     worker_name: str,
     process_batch: Callable[[], Awaitable[dict[str, int]]],
+    poll_seconds: float | None = None,
 ) -> None:
     """Run one workload; only successful batch cycles refresh its health marker."""
     await _check_database_readiness()
@@ -53,7 +54,7 @@ async def run_worker_loop(
                 raise
             except Exception:
                 logger.exception("%s batch failed", worker_name)
-            await asyncio.sleep(settings.notification_worker_poll_seconds)
+            await asyncio.sleep(settings.notification_worker_poll_seconds if poll_seconds is None else poll_seconds)
     finally:
         try:
             loop.remove_signal_handler(signal.SIGTERM)
