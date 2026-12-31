@@ -7,6 +7,7 @@ from sqlalchemy import or_, select
 from app.core.config import settings
 from app.db import SessionLocal
 from app.models.notifications import Notification
+from app.models.notification_delivery_attempt import NotificationDeliveryAttempt
 from app.models.notification_preferences import NotificationPreference
 from app.models.user import User
 from app.services.message_providers import SMTPEmailProvider, TelegramBotProvider
@@ -78,8 +79,48 @@ async def _complete_notification(notification_id, token, *, status, error_type=N
         return item.status
 
 
+async def _create_delivery_attempt(notification_id, channel):
+    """Persist an attempt before invoking an external provider."""
+    async with SessionLocal() as db:
+        item = await db.get(Notification, notification_id)
+        if item is None:
+            return None
+        attempt = NotificationDeliveryAttempt(
+            notification_id=notification_id,
+            attempt_number=item.attempts + 1,
+            channel=channel,
+            provider="smtp" if channel == "email" else "telegram",
+            status="started",
+            correlation_id=str(uuid.uuid4()),
+        )
+        db.add(attempt)
+        await db.commit()
+        await db.refresh(attempt)
+        return attempt.id
+
+
+async def _update_delivery_attempt(attempt_id, *, status, error_code=None,
+                                   provider_accepted=False, completed=False):
+    async with SessionLocal() as db:
+        attempt = await db.get(NotificationDeliveryAttempt, attempt_id)
+        if attempt is None:
+            return False
+        attempt.status = status
+        if error_code:
+            attempt.sanitized_error_code = error_code[:80]
+        now = datetime.now(timezone.utc)
+        if provider_accepted:
+            attempt.provider_accepted_at = now
+        if completed:
+            attempt.completed_at = now
+        await db.commit()
+        return True
+
+
 async def _deliver_claim(claim):
     notification_id, token, recipient_id, channel, title, message = claim
+    attempt_id = None
+    provider_accepted = False
     try:
         async with SessionLocal() as db:
             recipient = await db.get(User, recipient_id)
@@ -89,9 +130,7 @@ async def _deliver_claim(claim):
                 )
             )
             if recipient is None or not recipient.is_active or preference is None:
-                return await _complete_notification(
-                    notification_id, token, status="skipped"
-                )
+                return await _complete_notification(notification_id, token, status="skipped")
             if channel == "email":
                 if not preference.email_opt_in or recipient.email_verified_at is None:
                     return await _complete_notification(
@@ -113,13 +152,37 @@ async def _deliver_claim(claim):
                     error_type="Unsupported notification channel",
                 )
 
+        attempt_id = await _create_delivery_attempt(notification_id, channel)
+        if attempt_id is None:
+            return "claim_lost"
         if channel == "email":
             await SMTPEmailProvider().send(destination, title, message)
         else:
             await TelegramBotProvider().send(destination, title, message)
-        return await _complete_notification(notification_id, token, status="delivered")
+
+        provider_accepted = True
+        await _update_delivery_attempt(
+            attempt_id, status="provider_accepted", provider_accepted=True
+        )
+        outcome = await _complete_notification(notification_id, token, status="delivered")
+        await _update_delivery_attempt(
+            attempt_id,
+            status="delivered" if outcome == "delivered" else "ambiguous",
+            completed=True,
+        )
+        return outcome
     except Exception as exc:
-        logger.warning("Notification provider delivery failed: %s", type(exc).__name__)
+        logger.warning("Notification provider/delivery completion failed: %s", type(exc).__name__)
+        if attempt_id is not None:
+            # A timeout or crash around provider I/O may leave remote acceptance unknown.
+            await _update_delivery_attempt(
+                attempt_id,
+                status="ambiguous" if provider_accepted or type(exc).__name__ not in {
+                    "ProviderNotConfigured", "ValueError"
+                } else "failed",
+                error_code=type(exc).__name__,
+                completed=True,
+            )
         return await _complete_notification(
             notification_id, token, status="retry", error_type=type(exc).__name__
         )
