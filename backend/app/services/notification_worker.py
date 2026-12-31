@@ -11,6 +11,7 @@ from app.models.notification_preferences import NotificationPreference
 from app.models.user import User
 from app.services.message_providers import SMTPEmailProvider, TelegramBotProvider
 from app.services.verification_outbox import process_verification_email_batch
+from app.services.project_event_dispatcher import process_project_event_batch
 
 logger = logging.getLogger("webnexa.notification_worker")
 MAX_ATTEMPTS = 5
@@ -143,11 +144,12 @@ async def run_worker() -> None:
     while True:
         try:
             counts = await process_notification_batch()
+            project_event_counts = await process_project_event_batch()
             verification_counts = await process_verification_email_batch()
-            if counts or verification_counts:
+            if counts or verification_counts or project_event_counts:
                 logger.info(
-                    "Notification batch: %s; verification email batch: %s",
-                    counts, verification_counts,
+                    "Notification batch: %s; project event batch: %s; verification email batch: %s",
+                    counts, project_event_counts, verification_counts,
                 )
         except asyncio.CancelledError:
             raise
