@@ -43,14 +43,17 @@ FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client po
 - `GET /api/v1/portal/projects/{project_id}/orders`
 - `GET /api/v1/portal/projects/{project_id}/contracts` — sent/accepted contracts only.
 - `GET/POST /api/v1/portal/projects/{project_id}/comments`
-- Portal project access is filtered by both project ID and the authenticated user's client ID. The client role has no staff finance, CRM or project-management permissions.
-- Apply migration `0008_client_portal` as part of `alembic upgrade head`.
+- Client project access is filtered by both project ID and authenticated user's client ID.
 
 ## Secure document metadata (Phase 14)
-- `POST /api/v1/documents/projects/{project_id}` — staff creates project document metadata.
-- `POST /api/v1/documents/{document_id}/versions` — staff registers an immutable version intent (declared MIME, size and SHA-256).
-- `GET /api/v1/documents/projects/{project_id}` — authenticated client sees only available documents belonging to their own project.
-- Apply migration `0009_document_management` as part of `alembic upgrade head`.
-- This phase does not upload bytes, connect object storage, run malware scanning, or issue download URLs. Version intents remain `awaiting_storage`, so no files are exposed to clients. Declared metadata is untrusted until independently verified.
-- Before enabling file exchange, implement private object storage, one-time upload authorization, content/magic-byte validation, malware quarantine/scanning, trusted scan worker, signed downloads, encryption and retention.
-- Portal invitations, password reset, MFA, notification delivery and client-side frontend are not implemented.
+- Staff document metadata and immutable version-intent endpoints are available under `/api/v1/documents`.
+- Client document listing is scoped to own projects and exposes only versions marked `available`.
+- No file bytes, object storage, malware scanning or signed download URLs are enabled. Version intents remain `awaiting_storage`.
+
+## Notifications (Phase 15)
+- `GET /api/v1/notifications/me` — current user's latest 100 notifications.
+- `PATCH /api/v1/notifications/{notification_id}/read` — mark own notification as read.
+- `POST /api/v1/notifications` — staff with user-write permission queues an in-app notification for an active user.
+- A service helper can enqueue in-app notifications within the caller's transaction.
+- Telegram and email providers are not configured; external channel requests are rejected. No provider credentials were added.
+- Automatic domain event hooks, background delivery/retry workers, templates, localization, user preferences and external delivery receipts remain future work.
