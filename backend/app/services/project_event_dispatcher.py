@@ -21,6 +21,11 @@ def _parse_event_payload(payload: object) -> tuple[list[uuid.UUID], dict]:
     return envelope.unique_recipients(), envelope.data
 
 
+def _notification_event_key(event_id: uuid.UUID, recipient_id: uuid.UUID) -> str:
+    """Stable idempotency key for one outbox event and one recipient."""
+    return f"outbox:{event_id}:{recipient_id}"
+
+
 def _notification_content(event_type: str, data: dict) -> tuple[str, str]:
     if event_type == "project.status_changed.v1":
         name = str(data.get("project_name", "Loyiha"))
@@ -107,7 +112,7 @@ async def _dispatch_claim(claim):
                     event_type,
                     title,
                     message,
-                    event_key=f"outbox:{event_id}:{recipient_id}",
+                    event_key=_notification_event_key(event_id, recipient_id),
                 )
             await db.commit()
         return await _complete_project_event(event_id, token)
