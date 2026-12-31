@@ -11,7 +11,7 @@ from app.services.notification_delivery import deliver_notification
 logger = logging.getLogger("webnexa.notification_worker")
 
 async def process_notification_batch(batch_size: int | None = None) -> dict[str, int]:
-    size = batch_size or settings.notification_worker_batch_size
+    size = settings.notification_worker_batch_size if batch_size is None else batch_size
     if size < 1 or size > 500:
         raise ValueError("batch_size must be between 1 and 500")
     counts: dict[str, int] = {}
