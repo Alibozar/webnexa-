@@ -1,49 +1,142 @@
-"""Database-backed notification worker using PostgreSQL SKIP LOCKED."""
+"""Lease-based notification worker; provider I/O runs outside DB transactions."""
 import asyncio
 import logging
-from datetime import datetime, timezone
+import uuid
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import or_, select
 from app.core.config import settings
 from app.db import SessionLocal
 from app.models.notifications import Notification
-from app.services.notification_delivery import deliver_notification
+from app.models.notification_preferences import NotificationPreference
+from app.models.user import User
+from app.services.message_providers import SMTPEmailProvider, TelegramBotProvider
 from app.services.verification_outbox import process_verification_email_batch
 
 logger = logging.getLogger("webnexa.notification_worker")
+MAX_ATTEMPTS = 5
+LEASE_SECONDS = 120
+
+
+async def _claim_notification():
+    async with SessionLocal() as db:
+        now = datetime.now(timezone.utc)
+        item = await db.scalar(
+            select(Notification)
+            .where(
+                Notification.channel.in_({"email", "telegram"}),
+                Notification.status.in_({"queued", "retry"}),
+                or_(Notification.next_attempt_at.is_(None), Notification.next_attempt_at <= now),
+                or_(Notification.claimed_until.is_(None), Notification.claimed_until <= now),
+            )
+            .order_by(Notification.created_at.asc())
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+        if item is None:
+            return None
+        token = uuid.uuid4()
+        item.claim_token = token
+        item.claimed_until = now + timedelta(seconds=LEASE_SECONDS)
+        payload = (item.id, token, item.recipient_id, item.channel, item.title, item.message)
+        await db.commit()
+        return payload
+
+
+async def _complete_notification(notification_id, token, *, status, error_type=None):
+    async with SessionLocal() as db:
+        item = await db.scalar(
+            select(Notification).where(
+                Notification.id == notification_id,
+                Notification.claim_token == token,
+            ).with_for_update()
+        )
+        if item is None:
+            return "claim_lost"
+        now = datetime.now(timezone.utc)
+        item.claim_token = None
+        item.claimed_until = None
+        if status == "delivered":
+            item.status = "delivered"
+            item.delivered_at = now
+            item.last_error = None
+        elif status == "skipped":
+            item.status = "skipped"
+            item.last_error = error_type or "Recipient or notification preferences unavailable"
+        else:
+            item.attempts += 1
+            item.last_error = (error_type or "DeliveryError")[:1000]
+            if item.attempts >= MAX_ATTEMPTS:
+                item.status = "dead_letter"
+                item.next_attempt_at = None
+            else:
+                item.status = "retry"
+                item.next_attempt_at = now + timedelta(
+                    seconds=min(3600, 30 * 2 ** (item.attempts - 1))
+                )
+        await db.commit()
+        return item.status
+
+
+async def _deliver_claim(claim):
+    notification_id, token, recipient_id, channel, title, message = claim
+    try:
+        async with SessionLocal() as db:
+            recipient = await db.get(User, recipient_id)
+            preference = await db.scalar(
+                select(NotificationPreference).where(
+                    NotificationPreference.user_id == recipient_id
+                )
+            )
+            if recipient is None or not recipient.is_active or preference is None:
+                return await _complete_notification(
+                    notification_id, token, status="skipped"
+                )
+            if channel == "email":
+                if not preference.email_opt_in or recipient.email_verified_at is None:
+                    return await _complete_notification(
+                        notification_id, token, status="skipped",
+                        error_type="Email consent or verified address missing",
+                    )
+                destination = recipient.email
+            elif channel == "telegram":
+                if (not preference.telegram_opt_in or not recipient.telegram_chat_id
+                        or recipient.telegram_verified_at is None):
+                    return await _complete_notification(
+                        notification_id, token, status="skipped",
+                        error_type="Telegram consent or verified chat missing",
+                    )
+                destination = recipient.telegram_chat_id
+            else:
+                return await _complete_notification(
+                    notification_id, token, status="skipped",
+                    error_type="Unsupported notification channel",
+                )
+
+        if channel == "email":
+            await SMTPEmailProvider().send(destination, title, message)
+        else:
+            await TelegramBotProvider().send(destination, title, message)
+        return await _complete_notification(notification_id, token, status="delivered")
+    except Exception as exc:
+        logger.warning("Notification provider delivery failed: %s", type(exc).__name__)
+        return await _complete_notification(
+            notification_id, token, status="retry", error_type=type(exc).__name__
+        )
+
 
 async def process_notification_batch(batch_size: int | None = None) -> dict[str, int]:
     size = settings.notification_worker_batch_size if batch_size is None else batch_size
     if size < 1 or size > 500:
         raise ValueError("batch_size must be between 1 and 500")
     counts: dict[str, int] = {}
-    # Claim and process one row per transaction. This keeps only one row lock
-    # held while the provider call is in progress and avoids releasing a batch
-    # of unprocessed locks when deliver_notification commits.
     for _ in range(size):
-        async with SessionLocal() as db:
-            now = datetime.now(timezone.utc)
-            result = await db.execute(
-                select(Notification.id)
-                .where(
-                    Notification.channel.in_({"email", "telegram"}),
-                    Notification.status.in_({"queued", "retry"}),
-                    or_(Notification.next_attempt_at.is_(None), Notification.next_attempt_at <= now),
-                )
-                .order_by(Notification.created_at.asc())
-                .limit(1)
-                .with_for_update(skip_locked=True)
-            )
-            notification_id = result.scalar_one_or_none()
-            if notification_id is None:
-                break
-            try:
-                outcome = await deliver_notification(db, notification_id)
-                counts[outcome] = counts.get(outcome, 0) + 1
-            except Exception:
-                logger.exception("Unexpected notification worker failure")
-                counts["worker_error"] = counts.get("worker_error", 0) + 1
-                await db.rollback()
+        claim = await _claim_notification()
+        if claim is None:
+            break
+        outcome = await _deliver_claim(claim)
+        counts[outcome] = counts.get(outcome, 0) + 1
     return counts
+
 
 async def run_worker() -> None:
     logger.info("Notification worker started")
@@ -52,12 +145,16 @@ async def run_worker() -> None:
             counts = await process_notification_batch()
             verification_counts = await process_verification_email_batch()
             if counts or verification_counts:
-                logger.info("Notification batch: %s; verification email batch: %s", counts, verification_counts)
+                logger.info(
+                    "Notification batch: %s; verification email batch: %s",
+                    counts, verification_counts,
+                )
         except asyncio.CancelledError:
             raise
         except Exception:
             logger.exception("Notification worker batch failed")
         await asyncio.sleep(settings.notification_worker_poll_seconds)
+
 
 if __name__ == "__main__":
     logging.basicConfig(level=settings.log_level)
