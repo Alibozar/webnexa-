@@ -90,3 +90,10 @@ FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client po
 - The Next.js route validates the request shape and body size, then forwards to the FastAPI public `POST /api/v1/leads` endpoint. Configure `WEBNEXA_API_URL` in the Next.js server environment to the private/reachable FastAPI base URL (for example `http://127.0.0.1:8000/api/v1` when both services share a host/network). Do not expose database credentials or provider secrets to browser variables.
 - FastAPI persists the lead only when explicit consent is true. The public endpoint still needs distributed rate limiting, bot/abuse protection, operational monitoring and privacy-retention policy before public production exposure.
 - This change was committed to source; a successful frontend build, backend test run and live end-to-end submission are not yet evidenced.
+
+
+## Login throttling
+
+The login endpoint uses a PostgreSQL-backed attempt counter shared by backend workers. Configure `LOGIN_THROTTLE_HMAC_SECRET` with a dedicated random secret of at least 32 characters; do not reuse `JWT_SECRET_KEY` and do not commit either value. The current policy uses five failed attempts in a 15-minute window and a 15-minute cooldown, applied to HMAC-derived account and client-address keys. The immediate peer address (`request.client.host`) is used; forwarded headers are deliberately not trusted by the application. If running behind a reverse proxy, configure trusted proxy handling at the ASGI/server edge before relying on client-IP limits.
+
+Apply database migrations using the normal deployment migration process before enabling this code. Migration `0016_login_attempt_throttling` follows `0015_notification_retry_schedule`. No production migration was run as part of this change. Counters are cleared for both keys after successful login; operators should add a scheduled retention cleanup for stale rows before production rollout.
