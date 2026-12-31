@@ -49,3 +49,14 @@ No dependencies were installed and no tests, migration, database connection or A
 - Apply migration 0003_crm_core with alembic upgrade head before using CRM routes.
 
 CRM privacy note: sales activity reads are limited to assigned leads; sales users cannot read client-level activities. Client list currently uses the shared LEADS_READ permission and requires a dedicated client permission and ownership model before sensitive customer records are used.
+
+## Project management
+- GET /api/v1/projects — list projects with optional status/owner filters.
+- POST /api/v1/projects — manager-only project creation; requires an existing client. Optional lead linkage is accepted only for a won lead.
+- PATCH /api/v1/projects/{project_id} — update project details/status; developers are scoped to their own projects and can update status only.
+- GET /api/v1/projects/{project_id}/tasks — list project tasks.
+- POST /api/v1/projects/{project_id}/tasks — create a task.
+- PATCH /api/v1/projects/{project_id}/tasks/{task_id} — update task status, assignment or details.
+- Project statuses: planned, active, on_hold, completed, cancelled.
+- Task statuses: todo, in_progress, blocked, done, cancelled.
+- Apply migration 0004_project_management with alembic upgrade head before using project routes.
