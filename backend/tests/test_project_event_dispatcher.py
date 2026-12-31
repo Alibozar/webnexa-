@@ -73,3 +73,20 @@ def test_event_payload_deduplicates_and_parses_recipient_uuids():
 def test_invalid_event_payload_is_rejected(payload):
     with pytest.raises((ValueError, TypeError)):
         _parse_event_payload(payload)
+
+
+
+def test_event_payload_json_round_trip_accepts_uuid_strings():
+    from app.services.project_event_contracts import ProjectEventEnvelopeV1
+
+    envelope = ProjectEventEnvelopeV1(
+        schema_version=1,
+        producer="project-service",
+        aggregate_id=uuid4(),
+        recipient_ids=[uuid4()],
+        data={"project_name": "WEBNEXA"},
+    )
+    stored_payload = envelope.model_dump(mode="json")
+    parsed, data = _parse_event_payload(stored_payload)
+    assert parsed == envelope.recipient_ids
+    assert data == envelope.data
