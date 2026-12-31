@@ -58,4 +58,5 @@ class Payment(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="recorded")
     received_on: Mapped[date] = mapped_column(Date(), nullable=False)
     recorded_by: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
