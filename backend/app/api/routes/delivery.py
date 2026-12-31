@@ -62,6 +62,7 @@ async def create_contract(
         created_by=actor.id,
     )
     db.add(contract)
+    await db.flush()
     recipients = await project_recipient_ids(db, project.owner_id, project.client_id)
     await emit_workflow_notification(db, recipient_ids=recipients,
         event_key=f"contract:{contract.id}:created",
@@ -136,6 +137,7 @@ async def create_work_order(
     order = WorkOrder(project_id=project.id, number=payload.number, title=payload.title,
                       description=payload.description, due_date=payload.due_date, created_by=actor.id)
     db.add(order)
+    await db.flush()
     recipients = await project_recipient_ids(db, project.owner_id, project.client_id)
     await emit_workflow_notification(db, recipient_ids=recipients,
         event_key=f"work-order:{order.id}:created",
