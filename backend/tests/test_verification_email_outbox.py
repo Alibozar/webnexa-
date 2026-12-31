@@ -1,4 +1,5 @@
 import pytest
+import pytest_asyncio
 from app.core.config import settings
 from app.services.verification_outbox import (
     decrypt_verification_token,
@@ -30,7 +31,7 @@ def test_verification_token_requires_encryption_key(monkeypatch):
         encrypt_verification_token("token")
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def verification_outbox_sessions(monkeypatch):
     import os
     from sqlalchemy import delete
@@ -46,7 +47,7 @@ async def verification_outbox_sessions(monkeypatch):
         await conn.run_sync(VerificationEmailOutbox.__table__.create, checkfirst=True)
 
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    monkeypatch.setattr("app.services.verification_outbox.SessionLocal", sessions)
+    monkeypatch.setattr("app.db.SessionLocal", sessions)
     created_ids = []
     yield sessions, created_ids
 
