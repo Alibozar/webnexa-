@@ -8,7 +8,7 @@ from app.db import Base
 from app.models import (  # noqa: F401
     Lead, User, Client, CRMActivity, Project, ProjectTask,
     Quote, QuoteItem, Invoice, Payment, Contract, WorkOrder, PortalComment,
-    ProjectDocument, DocumentVersion, DocumentAuditEvent,
+    ProjectDocument, DocumentVersion, DocumentAuditEvent, Notification,
 )
 
 config = context.config
