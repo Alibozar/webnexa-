@@ -1,36 +1,56 @@
 ---
 name: zero-trust-security
-version: 2.1
+version: 2.2
 ---
-
-# WEBNEXA Engineering Skill: zero-trust-security
-
-## Purpose
-Provide an engineering standard for zero trust security in WEBNEXA.
+# Zero Trust Security
 
 ## Responsibilities
-- Own least privilege, explicit verification, segmentation, workload identity, continuous authorization.
-- Inspect repository evidence before recommending implementation.
-- Identify dependencies, security implications, and operational ownership.
-- Separate current-state findings from target-state proposals.
+- Own explicit verification, least privilege, resource-centric policy, segmentation, workload identity, and continuous evaluation.
+- Coordinate authentication with identity engineering and authorization with RBAC.
 
 ## Workflow
-1. Clarify outcome and scope.
-2. Inspect relevant code, configuration, tests, and documentation.
-3. Record assumptions, constraints, risks, and acceptance criteria.
-4. Propose the smallest coherent change.
-5. Implement only within authorized scope.
-6. Run relevant tests and inspect the diff.
-7. Document evidence, limitations, and follow-up work.
+1. Inventory human/workload identities, service calls, network boundaries, secrets, and sensitive resources.
+2. Inspect token validation, service credentials, network policy, ingress/egress, and authorization enforcement.
+3. Identify implicit trust, shared credentials, and broad service accounts.
+4. Define staged controls and measurable acceptance criteria.
+5. Implement only authorized changes and test policy outcomes.
+6. Document trust boundaries, exceptions, and residual risks.
 
 ## Deliverables
-- Domain analysis and repository evidence.
-- Recommendations with trade-offs.
-- Testable acceptance criteria and validation results.
-- Risks and phase report.
+- Identity/trust-boundary map and service access matrix.
+- Credential lifecycle and segmentation gap register.
+- Deny/revocation tests and staged adoption plan.
 
 ## Safety
-- Never claim unverified behaviour, tests, or deployment success.
-- Do not expose secrets or sensitive personal data.
-- Production deployment, destructive changes, migrations, DNS, paid services, and secret changes require explicit authorization.
-- Prefer least privilege and reversible operations.
+- Internal network location alone must not be treated as authorization.
+- Minimize telemetry containing personal data or secrets.
+- Stop if proposed controls could lock out critical operations or disrupt production dependencies.
+- Production policy changes require explicit authorization.
+
+## Scope and ownership
+Own zero-trust architecture principles. Do not claim maturity from HTTPS or a login page alone.
+
+## Repository inspection checklist
+- Inventory human and workload identities, service-to-service calls, network boundaries, secrets, privileged paths, and sensitive resources.
+- Inspect token validation, service credentials, network policies, ingress/egress, environment configuration, and authorization enforcement.
+- Identify implicit trust based on internal network, shared credentials, static allowlists, or broad service accounts.
+- Inspect audit and telemetry for access decisions and anomalous behavior.
+
+## Decision rules
+- Authenticate and authorize sensitive requests at the appropriate resource boundary.
+- Use unique workload identities and narrowly scoped credentials where supported.
+- Minimize credential lifetime and privilege; define rotation and revocation procedures.
+- Segment services and data stores according to risk and required communication.
+- Re-evaluate access after material changes to identity, membership, risk, or resource sensitivity where technically appropriate.
+
+## Threats and failure modes
+Assess lateral movement, compromised workload credentials, overprivileged service accounts, untrusted internal traffic, and policy drift. Negative tests must show that missing identity/policy denies access, revoked credentials fail within documented bounds, and unapproved service-to-data-store paths are blocked.
+
+## Acceptance criteria
+Human/workload identities inventoried; sensitive resource access tied to explicit identity and policy; implicit trust paths identified; deny/revocation behavior tested or marked unverified; maturity claims evidence-backed.
+
+## Stop and escalation
+Escalate suspected workload credential compromise or policy bypass. Production policy changes require approval.
+
+## Evidence format
+Identity, resource, action, trust assumption, policy decision, affected path/config, test evidence, risk, status.
