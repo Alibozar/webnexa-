@@ -12,7 +12,7 @@ from app.models.notification_verification import NotificationVerificationChallen
 from app.models.telegram_webhook_update import TelegramWebhookUpdate
 from app.models.user import User
 from app.schemas.notification_verification import EmailVerificationConfirm
-from app.services.message_providers import SMTPEmailProvider
+from app.services.verification_outbox import encrypt_verification_token, enqueue_verification_email
 from app.services.notification_verification import create_verification_token, token_digest, challenge_expiry
 
 router = APIRouter(prefix="/notification-verification", tags=["notification-verification"])
@@ -45,22 +45,17 @@ async def request_email_verification(db: Annotated[AsyncSession, Depends(get_db)
         raise HTTPException(status_code=503, detail="Email verification is not configured")
     await _enforce_request_limit(db, actor, "email")
     token = create_verification_token()
+    if not settings.verification_token_encryption_key:
+        raise HTTPException(status_code=503, detail="Verification email delivery is not configured")
     challenge = NotificationVerificationChallenge(
         user_id=actor.id, channel="email", token_hash=token_digest(token),
         expires_at=challenge_expiry(),
     )
     db.add(challenge)
     await db.flush()
-    try:
-        await SMTPEmailProvider().send(
-            actor.email, "WEBNEXA email verification",
-            f"Verification token: {token}\n\nUse this token at the authenticated verification endpoint. It expires soon and can be used once.",
-        )
-    except Exception:
-        await db.rollback()
-        raise HTTPException(status_code=503, detail="Verification email could not be sent")
+    await enqueue_verification_email(db, actor.email, encrypt_verification_token(token))
     await db.commit()
-    return {"status": "sent", "expires_in_minutes": settings.notification_verification_minutes}
+    return {"status": "queued", "expires_in_minutes": settings.notification_verification_minutes}
 
 
 @router.post("/email/confirm")
