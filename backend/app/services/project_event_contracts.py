@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ProjectEventEnvelopeV1(BaseModel):
     """Stable v1 payload exchanged through the transactional outbox."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     schema_version: Literal[1]
     producer: Literal["project-service"]
