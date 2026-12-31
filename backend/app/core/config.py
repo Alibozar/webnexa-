@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     smtp_port: int = Field(default=587, ge=1, le=65535)
     smtp_username: str = ""
     smtp_password: str = ""
+    verification_token_encryption_key: str = ""
     smtp_starttls: bool = True
     email_from: str = ""
     telegram_bot_token: str = ""
