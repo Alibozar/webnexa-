@@ -57,3 +57,11 @@ FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client po
 - A service helper can enqueue in-app notifications within the caller's transaction.
 - Telegram and email providers are not configured; external channel requests are rejected. No provider credentials were added.
 - Automatic domain event hooks, background delivery/retry workers, templates, localization, user preferences and external delivery receipts remain future work.
+
+## Event-driven workflow (Phase 16)
+- Project status changes notify the project owner and active client-portal users linked to that client.
+- Task creation and reassignment notify the assigned staff member.
+- Contract and work-order creation/status changes notify the project owner and active client-portal users.
+- Workflow notifications are inserted in the same database transaction as the state change.
+- Per-recipient event keys have a unique database constraint (migration `0011_notification_event_keys`) to prevent duplicate records for repeated event keys.
+- These are in-app notifications only. Email/Telegram, scheduled invoice reminders, quote-expiry jobs and background delivery workers are not active.
