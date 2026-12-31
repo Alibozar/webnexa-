@@ -37,3 +37,15 @@ After applying migrations, run `python -m scripts.create_owner` from backend wit
 
 ## Verification
 No dependencies were installed and no tests, migration, database connection or API runtime checks were executed in this phase.
+
+## CRM core
+- GET /api/v1/crm/leads — list and filter leads; sales users see their assigned leads.
+- PATCH /api/v1/crm/leads/{lead_id} — update pipeline status, assignee, client link, service or brief.
+- GET /api/v1/crm/clients and POST /api/v1/crm/clients — client records.
+- POST /api/v1/crm/activities — add a note, call, email, meeting or status-change note.
+- GET /api/v1/crm/activities?lead_id=... or ?client_id=... — read activity timeline.
+- GET /api/v1/crm/dashboard — CRM pipeline counts.
+- Lead pipeline statuses: new, contacted, qualified, proposal, won, lost.
+- Apply migration 0003_crm_core with alembic upgrade head before using CRM routes.
+
+CRM privacy note: sales activity reads are limited to assigned leads; sales users cannot read client-level activities. Client list currently uses the shared LEADS_READ permission and requires a dedicated client permission and ownership model before sensitive customer records are used.
