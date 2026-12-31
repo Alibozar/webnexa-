@@ -142,6 +142,7 @@ async def create_task(
             raise HTTPException(status_code=422, detail="Assignee does not exist or is inactive")
     task = ProjectTask(project_id=project_id, **payload.model_dump())
     db.add(task)
+    await db.flush()
     if task.assignee_id:
         await emit_workflow_notification(db, recipient_ids=[task.assignee_id],
             event_key=f"task:{task.id}:created",
