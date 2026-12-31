@@ -12,7 +12,7 @@ WEBNEXA is a trilingual web-studio platform and internal operations system.
 - Lead intake, authentication/RBAC, CRM, projects, finance/billing, contracts, delivery, client portal, document metadata and notifications.
 - Notification preferences support in-app, email and Telegram opt-in flags plus Uzbek/Russian/English locale.
 - Email verification and Telegram deep-link challenge flows are implemented with expiring single-use tokens; Telegram webhook validates its secret header.
-- Outbound delivery dispatcher requires explicit opt-in and verified destinations. A continuously running worker and verification abuse rate limits are still outstanding.
+- Outbound delivery dispatcher requires explicit opt-in and verified destinations. A PostgreSQL SKIP LOCKED worker is available as a separate process; production supervision, alerts and abuse rate limits remain outstanding.
 
 ## Local development
 Requires Node.js 20.9+ for frontend and Python dependencies listed in backend/requirements.txt for API. Install dependencies and configure backend/.env from backend/.env.example before local use.
