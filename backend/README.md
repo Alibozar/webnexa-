@@ -60,3 +60,12 @@ CRM privacy note: sales activity reads are limited to assigned leads; sales user
 - Project statuses: planned, active, on_hold, completed, cancelled.
 - Task statuses: todo, in_progress, blocked, done, cancelled.
 - Apply migration 0004_project_management with alembic upgrade head before using project routes.
+
+## Finance and billing foundation
+- POST /api/v1/finance/quotes — create a draft quote with line items and calculated totals.
+- POST /api/v1/finance/invoices — issue an invoice; linked quotes must be accepted or converted.
+- GET /api/v1/finance/invoices — list invoices.
+- POST /api/v1/finance/invoices/{invoice_id}/payments — manually record a payment against an invoice.
+- GET /api/v1/finance/dashboard — operational invoice/payment totals.
+- Finance routes require finance-scoped permissions. Apply migration 0005_billing before use.
+- Payments are manual records only; no payment provider or accounting ledger posting is connected. Do not treat this as statutory accounting software.
