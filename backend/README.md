@@ -82,3 +82,11 @@ FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client po
 - The separate phase21–phase34 accounting/outbox experiments are not integrated into the main FastAPI app or the main Alembic migration chain. They are prototypes, not a supported production ledger.
 - The public contact form remains disabled and is not connected to the public lead endpoint.
 - Root CI now runs backend tests and frontend lint/build on relevant changes. A successful GitHub Actions run is still required before treating those checks as passed.
+
+
+## Public contact form integration
+
+- The Next.js contact page now renders Uzbek/Russian/English form copy and posts to the same-origin `POST /api/leads` route.
+- The Next.js route validates the request shape and body size, then forwards to the FastAPI public `POST /api/v1/leads` endpoint. Configure `WEBNEXA_API_URL` in the Next.js server environment to the private/reachable FastAPI base URL (for example `http://127.0.0.1:8000/api/v1` when both services share a host/network). Do not expose database credentials or provider secrets to browser variables.
+- FastAPI persists the lead only when explicit consent is true. The public endpoint still needs distributed rate limiting, bot/abuse protection, operational monitoring and privacy-retention policy before public production exposure.
+- This change was committed to source; a successful frontend build, backend test run and live end-to-end submission are not yet evidenced.
