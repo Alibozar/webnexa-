@@ -8,7 +8,11 @@ from app.services.worker_runtime import run_worker_loop
 
 
 async def run_worker() -> None:
-    await run_worker_loop("Project event worker", process_project_event_batch)
+    await run_worker_loop(
+        "Project event worker",
+        lambda: process_project_event_batch(settings.project_event_worker_batch_size),
+        poll_seconds=settings.project_event_worker_poll_seconds,
+    )
 
 
 if __name__ == "__main__":
