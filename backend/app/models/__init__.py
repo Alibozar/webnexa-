@@ -11,10 +11,11 @@ from app.models.notifications import Notification
 from app.models.notification_preferences import NotificationPreference
 from app.models.notification_verification import NotificationVerificationChallenge
 from app.models.login_attempt import LoginAttempt
+from app.models.telegram_webhook_update import TelegramWebhookUpdate
 
 __all__ = [
     "Lead", "User", "Client", "CRMActivity", "Project", "ProjectTask",
     "Quote", "QuoteItem", "Invoice", "Payment", "Contract", "WorkOrder",
     "PortalComment", "ProjectDocument", "DocumentVersion", "DocumentAuditEvent",
-    "Notification", "NotificationPreference", "NotificationVerificationChallenge", "LoginAttempt",
+    "Notification", "NotificationPreference", "NotificationVerificationChallenge", "LoginAttempt", "TelegramWebhookUpdate",
 ]
