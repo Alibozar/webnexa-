@@ -7,7 +7,7 @@ class NotificationCreate(BaseModel):
     event_type: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9_.-]+$")
     title: str = Field(min_length=2, max_length=180)
     message: str = Field(min_length=1, max_length=4000)
-    event_key: str | None = Field(default=None, min_length=1, max_length=180, pattern=r"^\\S(?:.*\\S)?$")
+    event_key: str | None = Field(default=None, min_length=1, max_length=180, pattern=r"^\S(?:.*\S)?$")
     channel: str = Field(default="in_app", pattern=r"^in_app$")
 
 class NotificationRead(BaseModel):
