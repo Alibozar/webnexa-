@@ -59,6 +59,11 @@ def _notification(notification_id, user_id):
 
 async def _insert_notifications(sessions, rows):
     async with sessions() as db:
+        for row in rows:
+            await db.execute(
+                text("INSERT INTO users (id) VALUES (:user_id)"),
+                {"user_id": row.recipient_id},
+            )
         db.add_all(rows)
         await db.commit()
 
