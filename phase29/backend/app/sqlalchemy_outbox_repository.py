@@ -2,17 +2,25 @@
 Caller owns the AsyncSession transaction boundary. Commit claim before network I/O;
 commit each delivery/failure state transition independently.
 """
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Mapping
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from .customer_ledger_outbox_model import CustomerLedgerOutbox
 
+@dataclass(frozen=True)
+class ClaimedEvent:
+    event_id: str
+    idempotency_key: str
+    payload: Mapping[str, Any]
+    attempts: int = 0
+
 class SqlAlchemyOutboxRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def claim_pending(self, *, limit: int, lease_until: datetime) -> list[dict[str, Any]]:
+    async def claim_pending(self, *, limit: int, lease_until: datetime) -> list[ClaimedEvent]:
         now = datetime.now(timezone.utc)
         stmt = (select(CustomerLedgerOutbox)
             .where(CustomerLedgerOutbox.status.in_(("pending", "failed")))
@@ -25,8 +33,8 @@ class SqlAlchemyOutboxRepository:
             row.status = "processing"
             row.attempts += 1
             row.lease_until = lease_until
-            claimed.append({"event_id": row.event_id, "idempotency_key": row.idempotency_key,
-                            "payload": dict(row.payload), "attempts": row.attempts})
+            claimed.append(ClaimedEvent(row.event_id, row.idempotency_key,
+                                        dict(row.payload), row.attempts))
         await self.session.flush()
         return claimed
 
