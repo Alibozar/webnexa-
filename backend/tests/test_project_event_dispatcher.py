@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from app.services.project_event_dispatcher import (
     _notification_content,
+    _notification_event_key,
     _parse_event_payload,
     process_project_event_batch,
 )
@@ -90,3 +91,15 @@ def test_event_payload_json_round_trip_accepts_uuid_strings():
     parsed, data = _parse_event_payload(stored_payload)
     assert parsed == envelope.recipient_ids
     assert data == envelope.data
+
+
+
+def test_notification_event_key_is_stable_and_recipient_scoped():
+    event_id = uuid4()
+    recipient_a = uuid4()
+    recipient_b = uuid4()
+
+    key_a = _notification_event_key(event_id, recipient_a)
+    assert key_a == _notification_event_key(event_id, recipient_a)
+    assert key_a == f"outbox:{event_id}:{recipient_a}"
+    assert key_a != _notification_event_key(event_id, recipient_b)
