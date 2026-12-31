@@ -64,8 +64,8 @@ async def _insert_notifications(sessions, rows):
             await db.execute(
                 text(
                     "INSERT INTO users "
-                    "(id, username, email, full_name, hashed_password, role) "
-                    "VALUES (:user_id, :username, :email, :full_name, :hashed_password, :role)"
+                    "(id, username, email, full_name, hashed_password, role, is_active, is_superuser) "
+                    "VALUES (:user_id, :username, :email, :full_name, :hashed_password, :role, TRUE, FALSE)"
                 ),
                 {
                     "user_id": row.recipient_id,
