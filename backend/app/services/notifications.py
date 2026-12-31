@@ -55,4 +55,6 @@ async def enqueue_in_app_notification(
         )
     if item is None:
         raise RuntimeError("Notification idempotency conflict could not be resolved")
+    if item.recipient_id != recipient_id:
+        raise ValueError("event_key is already used by a different recipient")
     return item
