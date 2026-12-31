@@ -1,36 +1,41 @@
 ---
 name: identity-engineering
-version: 2.1
+version: 2.2
 ---
-
-# WEBNEXA Engineering Skill: identity-engineering
+# Identity Engineering
 
 ## Purpose
-Provide an engineering standard for identity engineering in WEBNEXA.
+Secure account identity, authentication factors, credentials, sessions, tokens, and recovery. Authorization is owned by RBAC.
 
-## Responsibilities
-- Own authentication, credential lifecycle, session security, token handling, account recovery.
-- Inspect repository evidence before recommending implementation.
-- Identify dependencies, security implications, and operational ownership.
-- Separate current-state findings from target-state proposals.
+## Scope and ownership
+Own authentication entry points, credential lifecycle, token/session management, account recovery, and authentication events. Coordinate with RBAC and organization-user engineering.
 
-## Workflow
-1. Clarify outcome and scope.
-2. Inspect relevant code, configuration, tests, and documentation.
-3. Record assumptions, constraints, risks, and acceptance criteria.
-4. Propose the smallest coherent change.
-5. Implement only within authorized scope.
-6. Run relevant tests and inspect the diff.
-7. Document evidence, limitations, and follow-up work.
+## Repository inspection checklist
+- Locate account models, password hashing, login/logout, token issuance/validation, refresh/revocation, cookies, recovery, auth dependencies, and audit events.
+- Verify password hash parameters, token issuer/audience/expiry, signing-key source/rotation, cookie flags, CSRF/CORS, rate limits, and error behavior.
+- Inspect tests for invalid/expired/revoked credentials, disabled accounts, enumeration, replay, and concurrent sessions.
 
-## Deliverables
-- Domain analysis and repository evidence.
-- Recommendations with trade-offs.
-- Testable acceptance criteria and validation results.
-- Risks and phase report.
+## Decision rules
+- Use maintained cryptographic libraries; never invent cryptography.
+- Never log passwords, tokens, recovery codes, or secrets.
+- Document access-token lifetime, refresh strategy, revocation semantics, and key rotation.
+- Use secure, HttpOnly, SameSite cookies when cookie sessions apply; assess CSRF explicitly.
+- Recovery must resist enumeration and abuse; sensitive credential changes require re-authentication.
 
-## Safety
-- Never claim unverified behaviour, tests, or deployment success.
-- Do not expose secrets or sensitive personal data.
-- Production deployment, destructive changes, migrations, DNS, paid services, and secret changes require explicit authorization.
-- Prefer least privilege and reversible operations.
+## Threats and failure modes
+Assess stuffing, brute force, phishing, session theft, fixation, token replay, account enumeration, recovery abuse, and signing-key compromise.
+
+## Required tests
+Invalid/expired/revoked/wrong-audience tokens rejected; disabled accounts blocked; recovery tokens expire and are single-use; repeated failures rate-limited; logout/revocation behavior verified; sensitive values absent from logs.
+
+## Required deliverables
+Authentication flow; credential/session inventory (no secret values); threat/control matrix; test evidence; unresolved gaps; rollout/rollback plan.
+
+## Acceptance criteria
+Every authentication entry point is inventoried; token/session lifecycle documented; negative tests cover expiry, revocation, disabled accounts and replay; no control claimed without code and test evidence.
+
+## Stop and escalation
+Escalate suspected credential compromise, authentication bypass, account takeover, or production session invalidation risk. Secret rotation and production changes require explicit approval.
+
+## Evidence format
+Finding ID, severity, confidence, path/symbol, reproduction/test, impact, mitigation, owner role, and status.
