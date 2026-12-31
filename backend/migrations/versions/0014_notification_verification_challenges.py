@@ -2,7 +2,7 @@
 from alembic import op
 import sqlalchemy as sa
 revision = "0014_verify_challenges"
-down_revision = "0013_verified_notification_destinations"
+down_revision = "0013_verified_dest"
 branch_labels = None
 depends_on = None
 
