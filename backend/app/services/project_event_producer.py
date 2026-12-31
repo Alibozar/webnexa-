@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.project_event_outbox import ProjectEventOutbox
+from app.services.project_event_contracts import ProjectEventEnvelopeV1
 
 SUPPORTED_PROJECT_EVENTS = frozenset({
     "project.status_changed.v1",
@@ -38,17 +39,18 @@ async def enqueue_project_event(
     if not recipients:
         raise ValueError("At least one unique recipient is required")
 
+    envelope = ProjectEventEnvelopeV1(
+        schema_version=1,
+        producer="project-service",
+        aggregate_id=aggregate_id,
+        recipient_ids=[UUID(value) for value in recipients],
+        data=payload,
+    )
     event = ProjectEventOutbox(
         event_type=event_type,
         aggregate_type=aggregate_type,
         aggregate_id=aggregate_id,
-        payload={
-            "schema_version": 1,
-            "producer": "project-service",
-            "aggregate_id": str(aggregate_id),
-            "recipient_ids": recipients,
-            "data": payload,
-        },
+        payload=envelope.model_dump(mode="json"),
         status="pending",
         attempts=0,
     )
