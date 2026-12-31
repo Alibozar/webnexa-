@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.db import Base
 from app.models import (  # noqa: F401
     Lead, User, Client, CRMActivity, Project, ProjectTask,
-    Quote, QuoteItem, Invoice, Payment, Contract, WorkOrder,
+    Quote, QuoteItem, Invoice, Payment, Contract, WorkOrder, PortalComment,
 )
 
 config = context.config
