@@ -1,6 +1,6 @@
 # WEBNEXA API foundation
 
-FastAPI backend scaffold for the WEBNEXA public site and CRM foundation.
+FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client portal.
 
 ## Local setup
 1. Use Python 3.11+.
@@ -9,57 +9,41 @@ FastAPI backend scaffold for the WEBNEXA public site and CRM foundation.
 4. Apply migrations: `alembic upgrade head` from the `backend` directory.
 5. Start: `uvicorn app.main:app --reload` from the `backend` directory.
 
-## Initial endpoints
-- `GET /api/v1/health` — liveness only; does not prove database readiness.
-- `POST /api/v1/leads` — public consented lead intake.
-- `POST /api/v1/auth/token` — username/password login, OAuth2 form body.
-- `GET /api/v1/auth/me` — current authenticated profile.
-- `POST /api/v1/auth/users` — owner-only team account creation.
-
-## Roles
-- owner/admin: all defined permissions.
-- manager: leads, projects, read-only finance and limited user visibility.
-- sales: leads and project read.
-- developer: project access.
-- accountant: finance and project read.
-
-## Security and verification
+## Authentication and security
 - Passwords use Argon2; JWT access tokens use HS256 and expire after 30 minutes by default.
 - Refresh-token rotation, password reset, MFA, login rate limiting, account lockout, session revocation and persistent audit events are not implemented.
 - Public lead intake has no rate limiter, CAPTCHA, bot detection, request-size limit or abuse monitoring. Do not expose publicly until added.
 - No production database has been created or migrated. Never commit a real .env or credentials.
-- Tests, migrations, database connection and API runtime checks have not been executed in this implementation environment. Re-run all checks in disposable infrastructure before deployment.
+- Tests, migrations, database connection and API runtime checks have not been executed in this implementation environment.
 
-## CRM core
-- GET /api/v1/crm/leads; PATCH /api/v1/crm/leads/{lead_id}
-- GET/POST /api/v1/crm/clients
-- POST/GET /api/v1/crm/activities
-- GET /api/v1/crm/dashboard
-- Client list currently uses shared LEADS_READ permission; dedicated client permissions and ownership isolation remain required before sensitive client data is used.
+## Roles
+- owner/admin: all defined permissions.
+- manager: leads, projects, read-only finance.
+- sales: leads and project read.
+- developer: project access.
+- accountant: finance and project read.
+- client: isolated customer portal read/write permissions only.
 
-## Project management
-- GET/POST /api/v1/projects; PATCH /api/v1/projects/{project_id}
-- GET/POST /api/v1/projects/{project_id}/tasks
-- PATCH /api/v1/projects/{project_id}/tasks/{task_id}
-- Project statuses: planned, active, on_hold, completed, cancelled.
-- Task statuses: todo, in_progress, blocked, done, cancelled.
+## CRM, project and finance
+- CRM: `/api/v1/crm` — leads, clients, activities and dashboard.
+- Projects: `/api/v1/projects` — projects and tasks.
+- Finance: `/api/v1/finance` — quotes, invoices, manual payments and dashboard.
+- Finance is operational billing only; no payment provider or statutory accounting ledger is connected.
 
-## Finance and billing
-- POST /api/v1/finance/quotes; PATCH /api/v1/finance/quotes/{quote_id}/status
-- POST/GET /api/v1/finance/invoices
-- POST /api/v1/finance/invoices/{invoice_id}/payments (optional Idempotency-Key)
-- PATCH /api/v1/finance/invoices/{invoice_id}/cancel
-- GET /api/v1/finance/dashboard
-- Mutations are restricted to owner/admin/accountant. Payments are manually recorded; no provider or accounting ledger is connected. This is not statutory accounting software.
+## Contracts and delivery
+- `POST/GET /api/v1/delivery/contracts`
+- `PATCH /api/v1/delivery/contracts/{contract_id}/status`
+- `POST/GET /api/v1/delivery/projects/{project_id}/orders`
+- `PATCH /api/v1/delivery/orders/{order_id}/status`
+- Contract acceptance is a manual internal record, not a cryptographic e-signature.
 
-## Contracts and delivery (Phase 12)
-- POST /api/v1/delivery/contracts — create a contract snapshot for a project.
-- GET /api/v1/delivery/contracts — list contracts, optionally filtered by project/status.
-- PATCH /api/v1/delivery/contracts/{contract_id}/status — send, accept, reject or expire a contract.
-- POST /api/v1/delivery/projects/{project_id}/orders — create a work order.
-- GET /api/v1/delivery/projects/{project_id}/orders — list project work orders.
-- PATCH /api/v1/delivery/orders/{order_id}/status — advance a work order through its controlled lifecycle.
-- Contract acceptance records a representative name and evidence reference supplied by an authorized staff member. It is not a cryptographic e-signature or identity verification.
-- Contract body is stored as a snapshot. No version history, PDF generation, secure file storage/upload, customer portal or notifications are implemented.
-- Apply migration `0007_contracts_work_orders` with `alembic upgrade head`.
-- Contract templates require legal review under applicable Uzbekistan law before external use.
+## Client portal (Phase 13)
+- `POST /api/v1/portal/users` — owner/admin creates a portal login linked to a client record.
+- `GET /api/v1/portal/me/projects` — list only projects belonging to the authenticated client.
+- `GET /api/v1/portal/projects/{project_id}/orders`
+- `GET /api/v1/portal/projects/{project_id}/contracts` — sent/accepted contracts only.
+- `GET/POST /api/v1/portal/projects/{project_id}/comments`
+- Portal project access is filtered by both project ID and the authenticated user's client ID. The client role has no staff finance, CRM or project-management permissions.
+- Apply migration `0008_client_portal` using `alembic upgrade head`.
+- File upload/download is deliberately not enabled. Secure object storage, malware scanning, file validation, signed URLs, retention and access audit must be implemented before client documents are exchanged.
+- Portal invitations, password reset, MFA, notification delivery and client-side frontend are not implemented.
