@@ -7,6 +7,29 @@ version: 2.2
 ## Purpose
 Define authorization for roles, permissions, resources, organizations, and tenant boundaries.
 
+## Responsibilities
+- Own role/permission models, policy evaluation, resource checks, tenant scoping, and authorization tests.
+- Coordinate authentication with identity engineering and memberships with organization-user engineering.
+
+## Workflow
+1. Inventory protected routes, resources, roles, permissions, and tenant boundaries.
+2. Trace authorization from route through service to data query.
+3. Build endpoint-to-policy and allow/deny test matrices.
+4. Record gaps, abuse cases, and acceptance criteria.
+5. Propose and implement only the smallest authorized change.
+6. Run cross-tenant and privilege-boundary tests.
+7. Report evidence, unresolved endpoints, and residual risk.
+
+## Deliverables
+- Role-permission-action-resource matrix and tenant ownership model.
+- Endpoint coverage map, allow/deny test results, and privileged-action audit requirements.
+
+## Safety
+- Deny by default; never rely on frontend visibility as a security boundary.
+- Never claim authorization coverage without server-side code and test evidence.
+- No destructive production access tests without explicit authorization.
+- Escalate cross-tenant exposure or privilege escalation immediately.
+
 ## Scope and ownership
 Own role/permission models, policy evaluation, resource checks, tenant scoping, and authorization tests. Authentication is owned by identity engineering. UI visibility is never an authorization boundary.
 
