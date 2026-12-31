@@ -141,3 +141,23 @@ async def test_stale_claim_token_cannot_complete_reclaimed_event(outbox_sessions
 
     fresh_result = await _complete_project_event(event_id, second_claim[1])
     assert fresh_result == "published"
+
+
+@pytest.mark.asyncio
+async def test_parallel_workers_cannot_claim_the_same_outbox_row(outbox_sessions):
+    event_id = uuid4()
+    async with outbox_sessions() as db:
+        db.add(_event(event_id))
+        await db.commit()
+
+    from app.services.project_event_dispatcher import _claim_project_event
+
+    claims = await asyncio.gather(
+        _claim_project_event(),
+        _claim_project_event(),
+    )
+
+    successful_claims = [claim for claim in claims if claim is not None]
+    assert len(successful_claims) == 1
+    assert successful_claims[0][0] == event_id
+    assert successful_claims[0][1] is not None
