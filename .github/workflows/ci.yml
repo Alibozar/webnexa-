@@ -68,6 +68,28 @@ jobs:
         run: |
           test "$(docker image inspect webnexa-backend:ci --format '{{.Config.User}}')" = "10001:10001"
 
+  compose-config:
+    name: Docker Compose configuration validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: |
+          set -eu
+          mkdir -p .ci-secrets
+          trap 'rm -rf .ci-secrets .env.ci' EXIT
+          for secret in postgres_password jwt_secret_key login_throttle_hmac_secret smtp_password telegram_bot_token telegram_webhook_secret verification_token_encryption_key; do
+            printf 'ci-only-placeholder' > ".ci-secrets/$secret"
+          done
+          cat > .env.ci <<'EOF'
+          POSTGRES_DB=webnexa_ci
+          POSTGRES_USER=webnexa_ci
+          CORS_ORIGINS=http://localhost:3000
+          WEBNEXA_SECRETS_DIR=.ci-secrets
+          EOF
+          docker compose --env-file .env.ci -f docker-compose.yml config --quiet
+
   frontend-quality:
     name: Frontend lint and production build
     runs-on: ubuntu-latest
