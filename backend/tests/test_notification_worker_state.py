@@ -146,6 +146,15 @@ async def test_provider_acceptance_then_completion_failure_schedules_retry(monke
     )
     monkeypatch.setattr(worker, "SessionLocal", lambda: Session())
     monkeypatch.setattr(worker, "SMTPEmailProvider", Provider)
+    attempt_updates = []
+    async def create_attempt(notification_id, channel):
+        return uuid4()
+    async def update_attempt(attempt_id, **kwargs):
+        attempt_updates.append(kwargs)
+        return True
+
+    monkeypatch.setattr(worker, "_create_delivery_attempt", create_attempt)
+    monkeypatch.setattr(worker, "_update_delivery_attempt", update_attempt)
     monkeypatch.setattr(worker, "_complete_notification", complete)
 
     result = await worker._deliver_claim(claim)
@@ -153,3 +162,5 @@ async def test_provider_acceptance_then_completion_failure_schedules_retry(monke
     assert result == "retry"
     assert len(sent) == 1
     assert completion_calls == ["delivered", "retry"]
+    assert attempt_updates[0]["status"] == "provider_accepted"
+    assert attempt_updates[1]["status"] == "ambiguous"
