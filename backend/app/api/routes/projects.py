@@ -11,6 +11,7 @@ from app.models.lead import Lead
 from app.models.project import Project, ProjectTask
 from app.models.user import User
 from app.schemas.projects import ProjectCreate, ProjectRead, ProjectUpdate, TaskCreate, TaskRead, TaskUpdate
+from app.services.workflow_events import emit_workflow_notification, project_recipient_ids
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 MANAGER_ROLES = {"owner", "admin", "manager"}
@@ -88,8 +89,21 @@ async def update_project(
     due = changes.get("due_date", project.due_date)
     if start and due and due < start:
         raise HTTPException(status_code=422, detail="Due date cannot be before start date")
+    old_status = project.status
+    old_owner_id = project.owner_id
     for key, value in changes.items():
         setattr(project, key, value)
+    if project.status != old_status:
+        recipients = await project_recipient_ids(db, project.owner_id, project.client_id)
+        await emit_workflow_notification(db, recipient_ids=recipients,
+            event_key=f"project:{project.id}:status:{project.status}",
+            event_type="project.status_changed", title="Loyiha holati yangilandi",
+            message=f"{project.name}: yangi holat — {project.status}.")
+    elif project.owner_id != old_owner_id:
+        await emit_workflow_notification(db, recipient_ids=[project.owner_id],
+            event_key=f"project:{project.id}:owner:{project.owner_id}",
+            event_type="project.assigned", title="Sizga loyiha biriktirildi",
+            message=f"Sizga «{project.name}» loyihasi biriktirildi.")
     await db.commit()
     await db.refresh(project)
     return project
@@ -128,6 +142,11 @@ async def create_task(
             raise HTTPException(status_code=422, detail="Assignee does not exist or is inactive")
     task = ProjectTask(project_id=project_id, **payload.model_dump())
     db.add(task)
+    if task.assignee_id:
+        await emit_workflow_notification(db, recipient_ids=[task.assignee_id],
+            event_key=f"task:{task.id}:created",
+            event_type="task.assigned", title="Yangi vazifa biriktirildi",
+            message=f"«{task.title}» vazifasi sizga biriktirildi.")
     await db.commit()
     await db.refresh(task)
     return task
@@ -146,6 +165,7 @@ async def update_task(
         raise HTTPException(status_code=404, detail="Task not found")
     if actor.role not in MANAGER_ROLES and not actor.is_superuser and project.owner_id != actor.id and task.assignee_id != actor.id:
         raise HTTPException(status_code=403, detail="Task is not assigned to you")
+    old_assignee_id = task.assignee_id
     changes = payload.model_dump(exclude_unset=True)
     if "assignee_id" in changes and changes["assignee_id"] is not None:
         assignee = await db.get(User, changes["assignee_id"])
@@ -153,6 +173,11 @@ async def update_task(
             raise HTTPException(status_code=422, detail="Assignee does not exist or is inactive")
     for key, value in changes.items():
         setattr(task, key, value)
+    if task.assignee_id and task.assignee_id != old_assignee_id:
+        await emit_workflow_notification(db, recipient_ids=[task.assignee_id],
+            event_key=f"task:{task.id}:assigned:{task.assignee_id}",
+            event_type="task.assigned", title="Sizga vazifa biriktirildi",
+            message=f"«{task.title}» vazifasi sizga biriktirildi.")
     await db.commit()
     await db.refresh(task)
     return task
