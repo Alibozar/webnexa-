@@ -72,3 +72,13 @@ FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client po
 - Empty provider credentials cause a safe `ProviderNotConfigured` error.
 - Adapters are not automatically invoked by API routes or a background worker. No outbound messages are sent merely by creating an in-app notification.
 - Verified destinations, consent/preferences, localized templates, rate limiting, retries/dead-letter handling and delivery audit remain required before production activation.
+
+
+## Current implementation status (2026-12-31)
+
+- Email/Telegram provider adapters, verified-destination challenges, opt-in preferences, retry scheduling and a separate PostgreSQL SKIP LOCKED notification worker are implemented in source. Owner/admin operations endpoints expose safe delivery counts, a paginated dead-letter queue and conditional requeue.
+- Domain workflow hooks currently enqueue in-app notifications. Automatic email/Telegram enqueue from CRM, finance, contract and project events is not yet integrated; do not assume external messages are sent.
+- Requeue resets the retry counter and can cause duplicate delivery. Delivery semantics remain at-least-once; confirm the original failure before requeueing.
+- The separate phase21–phase34 accounting/outbox experiments are not integrated into the main FastAPI app or the main Alembic migration chain. They are prototypes, not a supported production ledger.
+- The public contact form remains disabled and is not connected to the public lead endpoint.
+- Root CI now runs backend tests and frontend lint/build on relevant changes. A successful GitHub Actions run is still required before treating those checks as passed.
