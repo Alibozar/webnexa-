@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.core.config import settings
 from app.db import Base
 from app.models import (  # noqa: F401
-    Lead, User, Client, CRMActivity, Project, ProjectTask,
+    Lead, User, Client, CRMActivity, Project, ProjectTask, ProjectEventOutbox,
     Quote, QuoteItem, Invoice, Payment, Contract, WorkOrder, PortalComment,
     ProjectDocument, DocumentVersion, DocumentAuditEvent, Notification,
     NotificationPreference, NotificationVerificationChallenge, LoginAttempt, TelegramWebhookUpdate, VerificationEmailOutbox,
@@ -43,7 +43,6 @@ async def run_migrations_online():
 def run_migrations_offline():
     context.configure(
         url=database_url,
-        target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
