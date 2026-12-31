@@ -70,3 +70,28 @@ async def test_concurrent_upserts_do_not_lose_failures(throttle_sessions):
         row = (await db.execute(select(LoginAttempt).where(LoginAttempt.key_hash == account_key))).scalar_one()
         assert row.attempts == 8
         assert await is_login_blocked(db, "phase26-concurrent", "192.0.2.28")
+
+
+async def test_cooldown_expiry_and_failure_window_reset(throttle_sessions, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import app.services.login_throttle as throttle
+    fixed_now = datetime(2026, 12, 31, 12, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(throttle, "_utcnow", lambda: fixed_now)
+    async with throttle_sessions() as db:
+        for _ in range(MAX_FAILURES):
+            await record_login_failure(db, "phase26-expiry", "192.0.2.29")
+        assert await is_login_blocked(db, "phase26-expiry", "192.0.2.29")
+
+        # Once the cooldown and failure window have elapsed, the next failure
+        # starts a fresh window instead of inheriting the previous block.
+        fixed_now = fixed_now + timedelta(minutes=16)
+        assert not await is_login_blocked(db, "phase26-expiry", "192.0.2.29")
+        await record_login_failure(db, "phase26-expiry", "192.0.2.29")
+        from sqlalchemy import select
+        account_key, _ = throttle._keys("phase26-expiry", "192.0.2.29")
+        row = (await db.execute(
+            select(LoginAttempt).where(LoginAttempt.key_hash == account_key)
+        )).scalar_one()
+        assert row.attempts == 1
+        assert row.blocked_until is None
+        assert row.window_started_at == fixed_now
