@@ -9,9 +9,8 @@ SKILLS = ROOT / "skills"
 REQUIRED = ("## Purpose", "## Responsibilities", "## Workflow", "## Deliverables", "## Safety")
 errors = []
 files = sorted(SKILLS.glob("*/SKILL.md")) if SKILLS.exists() else []
-if not files:
-    print("SKILLS_VALIDATION=SKIPPED: no skill modules imported yet")
-    sys.exit(0)
+if len(files) != 35:
+    errors.append(f"expected 35 skill modules, found {len(files)}")
 
 names = {}
 for path in files:
@@ -25,7 +24,7 @@ for path in files:
             errors.append(f"{path}: unterminated YAML frontmatter")
         else:
             front = text[4:end]
-            match = re.search(r"(?m)^name:\\s*([a-z0-9-]+)\\s*$", front)
+            match = re.search(r"(?m)^name:\s*([a-z0-9-]+)\s*$", front)
             if not match:
                 errors.append(f"{path}: missing/invalid name")
             else:
