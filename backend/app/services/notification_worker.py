@@ -87,7 +87,15 @@ async def _create_delivery_attempt(notification_id, channel):
             return None
         attempt = NotificationDeliveryAttempt(
             notification_id=notification_id,
-            attempt_number=(await db.scalar(\n                select(func.coalesce(func.max(NotificationDeliveryAttempt.attempt_number), 0) + 1)\n                .where(NotificationDeliveryAttempt.notification_id == notification_id)\n            )),
+            attempt_number=await db.scalar(
+    select(
+        func.coalesce(
+            func.max(NotificationDeliveryAttempt.attempt_number), 0
+        ) + 1,
+    ).where(
+        NotificationDeliveryAttempt.notification_id == notification_id
+    )
+),
             channel=channel,
             provider="smtp" if channel == "email" else "telegram",
             status="started",
