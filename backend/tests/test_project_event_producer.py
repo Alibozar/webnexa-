@@ -59,3 +59,26 @@ def test_enqueue_project_event_rejects_unknown_event_type():
     db.add.assert_not_called()
     db.flush.assert_not_awaited()
 
+
+def test_enqueue_project_event_requires_recipients():
+    db = MagicMock()
+    db.flush = AsyncMock()
+
+    async def run():
+        try:
+            await enqueue_project_event(
+                db,
+                event_type="task.assigned.v1",
+                aggregate_type="task",
+                aggregate_id=uuid4(),
+                recipient_ids=[],
+                payload={},
+            )
+        except ValueError as exc:
+            assert "At least one recipient" in str(exc)
+        else:
+            raise AssertionError("empty recipients must fail")
+
+    asyncio.run(run())
+    db.add.assert_not_called()
+    db.flush.assert_not_awaited()
