@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 const locales = ["uz", "ru", "en"] as const;
-const paths = ["", "/services", "/pricing", "/portfolio", "/contact", "/privacy"];
+const paths = ["", "/services", "/pricing", "/portfolio", "/contact"];
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://webnexa.uz").replace(/\/$/, "");
