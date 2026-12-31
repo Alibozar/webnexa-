@@ -11,6 +11,7 @@ from app.db import get_db
 from app.models.contracts import Contract, WorkOrder
 from app.models.project import Project
 from app.models.user import User
+from app.services.workflow_events import emit_workflow_notification, project_recipient_ids
 from app.schemas.contracts import (
     ContractCreate, ContractRead, ContractStatusUpdate,
     WorkOrderCreate, WorkOrderRead, WorkOrderStatusUpdate,
@@ -61,6 +62,11 @@ async def create_contract(
         created_by=actor.id,
     )
     db.add(contract)
+    recipients = await project_recipient_ids(db, project.owner_id, project.client_id)
+    await emit_workflow_notification(db, recipient_ids=recipients,
+        event_key=f"contract:{contract.id}:created",
+        event_type="contract.created", title="Yangi shartnoma tayyorlandi",
+        message=f"«{contract.title}» shartnomasi yuborishga tayyor.")
     await db.commit()
     await db.refresh(contract)
     return contract
@@ -106,6 +112,12 @@ async def update_contract_status(
         contract.acceptance_reference = payload.acceptance_reference
         contract.accepted_at = datetime.now(timezone.utc)
     contract.status = payload.status
+    project = await db.get(Project, contract.project_id)
+    recipients = await project_recipient_ids(db, project.owner_id, contract.client_id)
+    await emit_workflow_notification(db, recipient_ids=recipients,
+        event_key=f"contract:{contract.id}:status:{payload.status}",
+        event_type="contract.status_changed", title="Shartnoma holati yangilandi",
+        message=f"«{contract.title}» shartnomasi: {payload.status}.")
     await db.commit()
     await db.refresh(contract)
     return contract
@@ -124,6 +136,11 @@ async def create_work_order(
     order = WorkOrder(project_id=project.id, number=payload.number, title=payload.title,
                       description=payload.description, due_date=payload.due_date, created_by=actor.id)
     db.add(order)
+    recipients = await project_recipient_ids(db, project.owner_id, project.client_id)
+    await emit_workflow_notification(db, recipient_ids=recipients,
+        event_key=f"work-order:{order.id}:created",
+        event_type="work_order.created", title="Yangi ish buyurtmasi",
+        message=f"«{order.title}» ish buyurtmasi yaratildi.")
     await db.commit()
     await db.refresh(order)
     return order
@@ -154,6 +171,11 @@ async def update_work_order_status(
     if payload.status not in ORDER_TRANSITIONS.get(order.status, set()):
         raise HTTPException(status_code=409, detail=f"Transition from {order.status} to {payload.status} is not allowed")
     order.status = payload.status
+    recipients = await project_recipient_ids(db, project.owner_id, project.client_id)
+    await emit_workflow_notification(db, recipient_ids=recipients,
+        event_key=f"work-order:{order.id}:status:{payload.status}",
+        event_type="work_order.status_changed", title="Ish buyurtmasi yangilandi",
+        message=f"«{order.title}» buyurtmasi: {payload.status}.")
     await db.commit()
     await db.refresh(order)
     return order
