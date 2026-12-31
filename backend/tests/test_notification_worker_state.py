@@ -110,3 +110,46 @@ async def test_fifth_failure_moves_notification_to_dead_letter(monkeypatch):
     assert item.attempts == 5
     assert item.next_attempt_at is None
     assert item.last_error == "ProviderError"
+
+
+@pytest.mark.asyncio
+async def test_provider_acceptance_then_completion_failure_schedules_retry(monkeypatch):
+    """Documents the at-least-once window after provider acceptance."""
+    sent = []
+    completion_calls = []
+
+    class Session:
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def get(self, model, user_id):
+            return SimpleNamespace(
+                is_active=True, email="verified@example.test",
+                email_verified_at=datetime.now(timezone.utc),
+            )
+        async def scalar(self, statement):
+            return SimpleNamespace(email_opt_in=True)
+
+    class Provider:
+        async def send(self, destination, title, message):
+            sent.append((destination, title, message))
+
+    async def complete(notification_id, token, *, status, error_type=None):
+        completion_calls.append(status)
+        if status == "delivered":
+            raise RuntimeError("simulated database completion failure")
+        return "retry"
+
+    claim = (
+        uuid4(), uuid4(), uuid4(), "email", "Subject", "Body",
+    )
+    monkeypatch.setattr(worker, "SessionLocal", lambda: Session())
+    monkeypatch.setattr(worker, "SMTPEmailProvider", Provider)
+    monkeypatch.setattr(worker, "_complete_notification", complete)
+
+    result = await worker._deliver_claim(claim)
+
+    assert result == "retry"
+    assert len(sent) == 1
+    assert completion_calls == ["delivered", "retry"]
