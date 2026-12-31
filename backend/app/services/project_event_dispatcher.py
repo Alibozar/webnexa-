@@ -74,7 +74,7 @@ async def _claim_project_event():
         return payload
 
 
-async def _complete_project_event(event_id, token, *, error_type: str | None = None):
+async def _complete_project_event(event_id, token, *, error_type: str | None = None, permanent: bool = False):
     async with SessionLocal() as db:
         item = await db.scalar(
             select(ProjectEventOutbox).where(
@@ -95,7 +95,7 @@ async def _complete_project_event(event_id, token, *, error_type: str | None = N
         else:
             item.attempts += 1
             item.last_error = error_type[:1000]
-            if item.attempts >= MAX_ATTEMPTS:
+            if permanent or item.attempts >= MAX_ATTEMPTS:
                 item.status = "dead_letter"
                 item.next_attempt_at = None
             else:
@@ -127,7 +127,10 @@ async def _dispatch_claim(claim):
     except Exception as exc:
         logger.warning("Project event dispatch failed: %s", type(exc).__name__)
         return await _complete_project_event(
-            event_id, token, error_type=type(exc).__name__
+            event_id,
+            token,
+            error_type=type(exc).__name__,
+            permanent=isinstance(exc, ValueError),
         )
 
 
