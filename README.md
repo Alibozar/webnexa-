@@ -1,8 +1,10 @@
-# WEBNEXA Enterprise Website
+# WEBNEXA Enterprise — Phase 20
 
-Multilingual corporate website foundation built with Next.js, React, TypeScript and Tailwind CSS.
+Phase 20 adds posting safety controls: idempotency key/fingerprint helpers, accounting-period
+validation, and safe reversal-line generation. See `docs/PHASE-20-POSTING-SAFETY-CONTROLS.md`.
 
-## Phase 14 — Double-Entry Accounting & Financial Ledger
-Adds chart of accounts, journal entry drafting/posting, debit-credit validation, trial balance and account ledger reporting.
-Migration: 0007_double_entry_ledger (after Phase 13). Backend tests: 29 passed. Production migration and deployment have not been performed.
-See docs/PHASE-14-DOUBLE-ENTRY-ACCOUNTING-LEDGER.md.
+Run backend tests from `backend/` with `PYTHONPATH=. pytest -q`.
+
+**Integration note:** these are tested pure helpers. Database-level idempotency, API wiring,
+reversal persistence and atomic event-to-journal posting remain future integration work.
+No production database migration or deployment is included.
