@@ -11,7 +11,7 @@ from app.models import (  # noqa: F401
     Lead, User, Client, CRMActivity, Project, ProjectTask,
     Quote, QuoteItem, Invoice, Payment, Contract, WorkOrder, PortalComment,
     ProjectDocument, DocumentVersion, DocumentAuditEvent, Notification,
-    NotificationPreference, NotificationVerificationChallenge, LoginAttempt, TelegramWebhookUpdate,
+    NotificationPreference, NotificationVerificationChallenge, LoginAttempt, TelegramWebhookUpdate, VerificationEmailOutbox,
 )
 
 config = context.config
