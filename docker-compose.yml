@@ -39,7 +39,6 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
       EMAIL_FROM: ${EMAIL_FROM:-}
-      TELEGRAM_WEBHOOK_SECRET: ""
       NOTIFICATION_VERIFICATION_MINUTES: ${NOTIFICATION_VERIFICATION_MINUTES:-15}
     secrets:
       - source: postgres_password
