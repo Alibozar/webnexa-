@@ -2,7 +2,7 @@
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0018_verification_email_outbox"
+revision = "0018_verify_email_outbox"
 down_revision = "0017_telegram_webhook_dedup"
 branch_labels = None
 depends_on = None
