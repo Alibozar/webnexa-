@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.db import get_db
 from app.models.notification_verification import NotificationVerificationChallenge
 from app.models.user import User
+from app.schemas.notification_verification import EmailVerificationConfirm
 from app.services.message_providers import SMTPEmailProvider
 from app.services.notification_verification import create_verification_token, token_digest, challenge_expiry
 
@@ -18,8 +19,6 @@ MAX_REQUESTS_PER_WINDOW = 3
 
 
 async def _enforce_request_limit(db: AsyncSession, actor: User, channel: str) -> None:
-    # Serialize requests for the same user/channel until the caller commits or rolls back.
-    # PostgreSQL transaction-scoped advisory locks prevent concurrent count-then-insert races.
     lock_key = f"notification-verification:{actor.id}:{channel}"
     await db.execute(
         sql_text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
@@ -63,13 +62,10 @@ async def request_email_verification(db: Annotated[AsyncSession, Depends(get_db)
 
 
 @router.post("/email/confirm")
-async def confirm_email_verification(payload: dict[str, str],
+async def confirm_email_verification(payload: EmailVerificationConfirm,
                                      db: Annotated[AsyncSession, Depends(get_db)],
                                      actor: Annotated[User, Depends(get_current_user)]):
-    token = payload.get("token", "")
-    if not token or len(token) > 200:
-        raise HTTPException(status_code=400, detail="Invalid verification token")
-    digest = token_digest(token)
+    digest = token_digest(payload.token)
     challenge = await db.scalar(select(NotificationVerificationChallenge).where(
         NotificationVerificationChallenge.user_id == actor.id,
         NotificationVerificationChallenge.channel == "email",
@@ -116,12 +112,12 @@ async def telegram_verification_webhook(
     if not expected or not secret or not hmac.compare_digest(secret, expected):
         raise HTTPException(status_code=401, detail="Unauthorized webhook")
     message = payload.get("message") or {}
-    text = message.get("text") or ""
+    message_text = message.get("text") or ""
     chat = message.get("chat") or {}
     chat_id = chat.get("id")
-    if not isinstance(text, str) or not text.startswith("/start ") or chat_id is None:
+    if not isinstance(message_text, str) or not message_text.startswith("/start ") or chat_id is None:
         return {"ok": True}
-    token = text.split(maxsplit=1)[1].strip()
+    token = message_text.split(maxsplit=1)[1].strip()
     if not token or len(token) > 200:
         return {"ok": True}
     challenge = await db.scalar(select(NotificationVerificationChallenge).where(
