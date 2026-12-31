@@ -1,6 +1,6 @@
 # WEBNEXA Test Architecture and QA Strategy
 **Document ID:** QA-ARCH-001  
-**Status:** Proposed quality baseline based on inspected repository files  
+**Status:** Updated baseline; CI workflow verified on 2026-12-31  
 **Repository:** Alibozar/webnexa-  
 **Branch:** fix/audit-remediation-2026-12
 
@@ -13,9 +13,13 @@ Define a repeatable verification strategy for the current Next.js frontend and F
 Inspected files:
 - Root `package.json` defines `dev`, `build`, `start`, and `lint` scripts. The frontend uses Next.js 16, React 19, TypeScript 5.9, and ESLint 9.
 - `backend/requirements.txt` includes FastAPI, SQLAlchemy, asyncpg, Pydantic, Alembic, PyJWT, pwdlib, python-multipart, and httpx.
-- No `backend/pytest.ini`, `backend/pyproject.toml`, `backend/tests/conftest.py`, `.github/workflows/ci.yml`, or `.github/workflows/tests.yml` was found at those exact paths on the inspected branch.
+- `backend/requirements-dev.txt` provides pytest and pytest-asyncio for backend test execution.
+- Backend test modules are present under `backend/tests/` (including authentication, billing, permissions, document, notification, and orchestration coverage).
+- `.github/workflows/ci.yml` now runs backend tests against PostgreSQL 16 and frontend ESLint/production build.
+- The CI workflow's first run exposed a Python import-path issue (`ModuleNotFoundError: app`); the workflow was corrected with an explicit backend `PYTHONPATH`.
+- CI run #3 on commit `6a4ad1302a25d7be595052dc8d7ca9491bb17f48` completed successfully: backend **78 passed**, frontend ESLint passed, and frontend production build passed. Pytest emitted one deprecation warning.
 
-This limited file check does not prove that no tests or workflows exist elsewhere. It does show that the checked paths do not provide an established pytest configuration or CI workflow. Pytest and a frontend test runner are not listed in the inspected dependency/script declarations.
+This is evidence that the current configured checks pass in GitHub Actions. It is not evidence of complete business-flow, browser E2E, security, load, or production integration coverage.
 
 ## 3. Quality principles
 
@@ -119,7 +123,17 @@ Before public launch:
 
 ## 9. CI quality gates
 
-Recommended pipeline stages:
+### 9.1 Current verified CI baseline
+
+The GitHub Actions workflow `.github/workflows/ci.yml` currently verifies:
+- Backend: Python 3.12, PostgreSQL 16 service, `pytest -q --asyncio-mode=auto`.
+- Frontend: Node.js 22, `npm run lint`, and `npm run build`.
+- Verified run: [GitHub Actions run #3](https://github.com/Alibozar/webnexa-/actions/runs/52948575855), commit `6a4ad1302a25d7be595052dc8d7ca9491bb17f48`.
+- Result: 78 backend tests passed; frontend lint and production build passed. One pytest deprecation warning remains.
+
+The current workflow does not yet include frontend unit/component tests, browser E2E, typecheck as a separate gate, security/dependency scanning, migration-drift checks, or coverage reporting.
+
+### 9.2 Recommended next pipeline stages:
 1. Checkout and dependency installation with lockfile/reproducible versions.
 2. Formatting and lint checks.
 3. Static type checks.
@@ -134,10 +148,10 @@ Recommended pipeline stages:
 
 Pull requests should fail on test failures, lint/type errors, migration drift, leaked secrets, or unresolved critical/high security findings. Coverage percentages should be set after a baseline exists; coverage alone is not a quality guarantee.
 
-## 10. Suggested tooling (not yet confirmed installed)
+## 10. Suggested tooling and current adoption
 
-- Backend: pytest, pytest-asyncio, HTTPX, coverage.py, and a PostgreSQL test service.
-- Frontend: Vitest or Jest with Testing Library; Playwright for E2E.
+- Backend: pytest, pytest-asyncio, HTTPX, and a PostgreSQL test service are used by the current CI run. coverage.py is not yet evidenced as an active gate.
+- Frontend: ESLint and production build are active CI checks. Vitest or Jest with Testing Library; Playwright for E2E remain proposed.
 - Static/security: Ruff or equivalent Python linting, mypy or pyright where adopted, ESLint, TypeScript compiler, dependency scanning, secret scanning, and SAST.
 - Performance: k6 or Locust.
 - CI: GitHub Actions or the team's approved CI provider.
@@ -158,13 +172,13 @@ A release candidate is eligible for production review only when:
 
 ## 12. Implementation boundary and next actions
 
-This commit adds QA strategy documentation only. It does not add test code, dependencies, fixtures, CI workflows, or run any tests.
+The current branch already contains backend tests and a GitHub Actions workflow. CI run #3 verified 78 backend tests, frontend lint, and frontend production build. This evidence does not establish full coverage or production readiness.
 
-Recommended implementation order:
-1. Establish pytest configuration and isolated PostgreSQL fixtures.
-2. Add authentication and RBAC regression tests.
-3. Add cross-client/project BOLA tests.
-4. Add finance and document regression tests.
-5. Add frontend test runner and critical component tests.
-6. Add CI workflow with lint, typecheck, build, and automated tests.
-7. Add Playwright smoke tests and performance baseline.
+Recommended next implementation order:
+1. Resolve the remaining pytest deprecation warning and pin/review test dependency versions.
+2. Add frontend unit/component tests.
+3. Add cross-client/project BOLA and concurrency regression tests where current coverage is insufficient.
+4. Add Playwright smoke/E2E tests.
+5. Add explicit typecheck, migration checks, security/dependency scanning, and coverage reporting to CI.
+6. Make the verified CI checks required on the pull request after repository policy review.
+7. Establish performance baselines and staging test coverage.
