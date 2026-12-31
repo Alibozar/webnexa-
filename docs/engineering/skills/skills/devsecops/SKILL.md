@@ -1,36 +1,50 @@
 ---
 name: devsecops
-version: 2.1
+version: 2.2
 ---
-
-# WEBNEXA Engineering Skill: devsecops
-
-## Purpose
-Provide an engineering standard for devsecops in WEBNEXA.
+# DevSecOps
 
 ## Responsibilities
-- Own pipeline security, dependency scanning, secret handling, release gates.
-- Inspect repository evidence before recommending implementation.
-- Identify dependencies, security implications, and operational ownership.
-- Separate current-state findings from target-state proposals.
+- Own CI security gates, dependency/image scanning, secret detection, artifact integrity, and release security evidence.
+- Coordinate SBOM and provenance with software-supply-chain engineering.
 
 ## Workflow
-1. Clarify outcome and scope.
-2. Inspect relevant code, configuration, tests, and documentation.
-3. Record assumptions, constraints, risks, and acceptance criteria.
-4. Propose the smallest coherent change.
-5. Implement only within authorized scope.
-6. Run relevant tests and inspect the diff.
-7. Document evidence, limitations, and follow-up work.
+1. Inventory workflows, triggers, token permissions, runners, secrets exposure, and third-party actions.
+2. Inspect manifests, lockfiles, containers, build outputs, and release artifacts.
+3. Check security scan coverage, thresholds, and failure behavior.
+4. Record findings and time-bound exceptions.
+5. Propose the smallest authorized pipeline changes.
+6. Verify with test fixtures and CI run evidence.
+7. Report gaps, exceptions, and follow-up owners.
 
 ## Deliverables
-- Domain analysis and repository evidence.
-- Recommendations with trade-offs.
-- Testable acceptance criteria and validation results.
-- Risks and phase report.
+- CI security control inventory and workflow permission matrix.
+- Scan coverage and policy thresholds.
+- Findings/exception register with owner and expiry.
+- SBOM/provenance and artifact verification evidence where configured.
+- Remediation plan and CI run links.
 
 ## Safety
-- Never claim unverified behaviour, tests, or deployment success.
-- Do not expose secrets or sensitive personal data.
-- Production deployment, destructive changes, migrations, DNS, paid services, and secret changes require explicit authorization.
-- Prefer least privilege and reversible operations.
+- Grant CI jobs minimum token permissions.
+- Isolate untrusted pull-request execution from production secrets.
+- Never print secrets or put them in artifacts/cache keys.
+- Escalate exposed credentials, compromised dependencies/actions, or artifact tampering.
+- Secret rotation and production pipeline changes require explicit authorization.
+
+## Scope and ownership
+Own CI security controls. Do not claim a scanner or control is active unless workflow configuration and successful execution prove it.
+
+## Repository inspection checklist
+Inspect workflow permissions, third-party actions and pinning, runner trust, secret handling, dependency manifests/lockfiles, container definitions, SBOM generation, artifact provenance, and exception handling.
+
+## Decision rules
+Use immutable action revisions where practical; define severity thresholds and owners; fail builds for confirmed critical policy violations; keep exceptions attributable and time-bound.
+
+## Threats and failure modes
+Assess workflow injection, compromised dependencies/actions, secret exfiltration, poisoned artifacts, overprivileged tokens, and untrusted build contexts.
+
+## Required tests
+Untrusted PR jobs cannot access production secrets; vulnerable dependency fixtures trigger policy; secret-pattern fixtures are detected without logging secret contents; critical scan failure blocks release; expired exceptions stop suppressing findings.
+
+## Acceptance criteria
+Relevant workflows and permissions reviewed; every enabled gate has failure policy and owner; scan coverage evidenced or marked absent; critical findings cannot silently pass; exceptions are reviewable.
