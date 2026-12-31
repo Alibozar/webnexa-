@@ -1,36 +1,43 @@
 ---
 name: rbac-authorization-engineering
-version: 2.1
+version: 2.2
 ---
-
-# WEBNEXA Engineering Skill: rbac-authorization-engineering
+# RBAC and Authorization Engineering
 
 ## Purpose
-Provide an engineering standard for rbac authorization engineering in WEBNEXA.
+Define authorization for roles, permissions, resources, organizations, and tenant boundaries.
 
-## Responsibilities
-- Own roles, permissions, policy evaluation, resource scope, tenant isolation, authorization tests.
-- Inspect repository evidence before recommending implementation.
-- Identify dependencies, security implications, and operational ownership.
-- Separate current-state findings from target-state proposals.
+## Scope and ownership
+Own role/permission models, policy evaluation, resource checks, tenant scoping, and authorization tests. Authentication is owned by identity engineering. UI visibility is never an authorization boundary.
 
-## Workflow
-1. Clarify outcome and scope.
-2. Inspect relevant code, configuration, tests, and documentation.
-3. Record assumptions, constraints, risks, and acceptance criteria.
-4. Propose the smallest coherent change.
-5. Implement only within authorized scope.
-6. Run relevant tests and inspect the diff.
-7. Document evidence, limitations, and follow-up work.
+## Repository inspection checklist
+- Locate role, permission, membership, organization, ownership, policy, route guard, and service-layer checks.
+- Trace protected routes through services to data queries; verify checks occur before reads and writes.
+- Inspect default roles, permission seeding, role assignment, admin overrides, audit events, and cache/session propagation.
+- Build endpoint-to-permission matrix and mark uncertain endpoints.
 
-## Deliverables
-- Domain analysis and repository evidence.
-- Recommendations with trade-offs.
-- Testable acceptance criteria and validation results.
-- Risks and phase report.
+## Decision rules
+- Deny by default.
+- Enforce policies server-side at resource/action boundaries.
+- Derive tenant scope from trusted membership, not arbitrary client-supplied IDs.
+- Separate platform admin, tenant admin, and ordinary user privileges.
+- Prefer narrow permissions over wildcard grants.
+- Audit privileged changes and define role-change propagation.
 
-## Safety
-- Never claim unverified behaviour, tests, or deployment success.
-- Do not expose secrets or sensitive personal data.
-- Production deployment, destructive changes, migrations, DNS, paid services, and secret changes require explicit authorization.
-- Prefer least privilege and reversible operations.
+## Threats and failure modes
+Assess IDOR/BOLA, horizontal/vertical privilege escalation, tenant leakage, stale membership, confused deputy, and mass assignment.
+
+## Required tests
+User A cannot read/update/delete/export User B resources without permission; tenant A cannot access tenant B by changing path/query/body IDs; read does not imply write/delete/export; missing policy denies; revoked membership is enforced; privileged assignment is audited.
+
+## Required deliverables
+Role-permission-action-resource matrix; tenant ownership model; endpoint coverage map; allow/deny test matrix; privileged-action audit requirements.
+
+## Acceptance criteria
+All protected endpoints mapped to explicit policy; cross-tenant read and mutation tests; default deny; membership/role propagation documented; no frontend-only authorization claims.
+
+## Stop and escalation
+Escalate cross-tenant access, privilege escalation, unaudited superuser action, or bypass. No destructive production access tests without approval.
+
+## Evidence format
+Finding ID, severity, actor, action, resource, tenant context, path/symbol, test result, impact, remediation, status.
