@@ -8,7 +8,11 @@ from app.services.worker_runtime import run_worker_loop
 
 
 async def run_worker() -> None:
-    await run_worker_loop("Verification email worker", process_verification_email_batch)
+    await run_worker_loop(
+        "Verification email worker",
+        lambda: process_verification_email_batch(settings.verification_email_worker_batch_size),
+        poll_seconds=settings.verification_email_worker_poll_seconds,
+    )
 
 
 if __name__ == "__main__":
