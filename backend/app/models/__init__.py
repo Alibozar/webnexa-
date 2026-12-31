@@ -9,10 +9,11 @@ from app.models.portal import PortalComment
 from app.models.documents import ProjectDocument, DocumentVersion, DocumentAuditEvent
 from app.models.notifications import Notification
 from app.models.notification_preferences import NotificationPreference
+from app.models.notification_verification import NotificationVerificationChallenge
 
 __all__ = [
     "Lead", "User", "Client", "CRMActivity", "Project", "ProjectTask",
     "Quote", "QuoteItem", "Invoice", "Payment", "Contract", "WorkOrder",
     "PortalComment", "ProjectDocument", "DocumentVersion", "DocumentAuditEvent",
-    "Notification", "NotificationPreference",
+    "Notification", "NotificationPreference", "NotificationVerificationChallenge",
 ]
