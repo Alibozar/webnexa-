@@ -1,24 +1,41 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hmac
 from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db import get_db
 from app.models.notification_verification import NotificationVerificationChallenge
 from app.models.user import User
-from app.services.message_providers import SMTPEmailProvider, ProviderNotConfigured
+from app.services.message_providers import SMTPEmailProvider
 from app.services.notification_verification import create_verification_token, token_digest, challenge_expiry
 
 router = APIRouter(prefix="/notification-verification", tags=["notification-verification"])
+REQUEST_WINDOW = timedelta(minutes=15)
+MAX_REQUESTS_PER_WINDOW = 3
+
+
+async def _enforce_request_limit(db: AsyncSession, actor: User, channel: str) -> None:
+    since = datetime.now(timezone.utc) - REQUEST_WINDOW
+    count = await db.scalar(
+        select(func.count(NotificationVerificationChallenge.id)).where(
+            NotificationVerificationChallenge.user_id == actor.id,
+            NotificationVerificationChallenge.channel == channel,
+            NotificationVerificationChallenge.created_at >= since,
+        )
+    )
+    if (count or 0) >= MAX_REQUESTS_PER_WINDOW:
+        raise HTTPException(status_code=429, detail="Too many verification requests. Please try again later.")
+
 
 @router.post("/email/request")
 async def request_email_verification(db: Annotated[AsyncSession, Depends(get_db)],
                                      actor: Annotated[User, Depends(get_current_user)]):
     if not settings.smtp_host or not settings.email_from:
         raise HTTPException(status_code=503, detail="Email verification is not configured")
+    await _enforce_request_limit(db, actor, "email")
     token = create_verification_token()
     challenge = NotificationVerificationChallenge(
         user_id=actor.id, channel="email", token_hash=token_digest(token),
@@ -37,6 +54,7 @@ async def request_email_verification(db: Annotated[AsyncSession, Depends(get_db)
     await db.commit()
     return {"status": "sent", "expires_in_minutes": settings.notification_verification_minutes}
 
+
 @router.post("/email/confirm")
 async def confirm_email_verification(payload: dict[str, str],
                                      db: Annotated[AsyncSession, Depends(get_db)],
@@ -54,16 +72,19 @@ async def confirm_email_verification(payload: dict[str, str],
     ).with_for_update())
     if challenge is None:
         raise HTTPException(status_code=400, detail="Invalid or expired verification token")
-    challenge.consumed_at = datetime.now(timezone.utc)
-    actor.email_verified_at = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    challenge.consumed_at = now
+    actor.email_verified_at = now
     await db.commit()
     return {"status": "verified", "channel": "email"}
+
 
 @router.post("/telegram/request")
 async def request_telegram_verification(db: Annotated[AsyncSession, Depends(get_db)],
                                         actor: Annotated[User, Depends(get_current_user)]):
     if not settings.telegram_bot_username:
         raise HTTPException(status_code=503, detail="Telegram bot username is not configured")
+    await _enforce_request_limit(db, actor, "telegram")
     token = create_verification_token()
     db.add(NotificationVerificationChallenge(
         user_id=actor.id, channel="telegram", token_hash=token_digest(token),
@@ -76,6 +97,7 @@ async def request_telegram_verification(db: Annotated[AsyncSession, Depends(get_
         "bot_url": f"https://t.me/{settings.telegram_bot_username}?start={token}",
         "expires_in_minutes": settings.notification_verification_minutes,
     }
+
 
 @router.post("/telegram/webhook")
 async def telegram_verification_webhook(
@@ -108,8 +130,9 @@ async def telegram_verification_webhook(
         challenge.consumed_at = datetime.now(timezone.utc)
         await db.commit()
         return {"ok": True}
+    now = datetime.now(timezone.utc)
     user.telegram_chat_id = str(chat_id)
-    user.telegram_verified_at = datetime.now(timezone.utc)
-    challenge.consumed_at = datetime.now(timezone.utc)
+    user.telegram_verified_at = now
+    challenge.consumed_at = now
     await db.commit()
     return {"ok": True}
