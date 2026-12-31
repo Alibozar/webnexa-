@@ -2,6 +2,7 @@
 import asyncio
 import os
 import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy import delete
 
@@ -14,7 +15,7 @@ from app.services.login_throttle import (
 pytestmark = pytest.mark.asyncio
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def throttle_sessions(monkeypatch):
     url = os.getenv("TEST_DATABASE_URL")
     if not url:
@@ -64,8 +65,7 @@ async def test_concurrent_upserts_do_not_lose_failures(throttle_sessions):
     from app.services.login_throttle import _keys
     account_key, _ = _keys("phase26-concurrent", "192.0.2.28")
     async with throttle_sessions() as db:
-        row = await db.get(LoginAttempt, account_key)
-        # UUID is the PK; query by unique hash instead.
+        # Query by the unique HMAC key (the table PK is a UUID).
         from sqlalchemy import select
         row = (await db.execute(select(LoginAttempt).where(LoginAttempt.key_hash == account_key))).scalar_one()
         assert row.attempts == 8
