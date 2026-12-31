@@ -1,12 +1,14 @@
-"""Encrypted, transactional outbox for email verification tokens."""
+"""Encrypted verification email outbox with short database leases."""
+import uuid
 from datetime import datetime, timedelta, timezone
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.verification_email_outbox import VerificationEmailOutbox
 
 
 def _fernet():
-    from cryptography.fernet import Fernet, InvalidToken
+    from cryptography.fernet import Fernet
     key = settings.verification_token_encryption_key
     if not key:
         raise RuntimeError("Verification token encryption key is not configured")
@@ -32,48 +34,98 @@ async def enqueue_verification_email(db: AsyncSession, recipient: str, ciphertex
     db.add(VerificationEmailOutbox(recipient=recipient, token_ciphertext=ciphertext, status="queued"))
 
 
-async def process_verification_email_batch(batch_size: int = 20) -> dict[str, int]:
-    from sqlalchemy import or_, select
+async def _claim_one(lease_seconds: int = 120):
+    """Claim one due row and commit before any external provider I/O."""
     from app.db import SessionLocal
-    from app.models.verification_email_outbox import VerificationEmailOutbox
+    async with SessionLocal() as db:
+        now = datetime.now(timezone.utc)
+        row = await db.scalar(
+            select(VerificationEmailOutbox)
+            .where(
+                VerificationEmailOutbox.status.in_({"queued", "retry"}),
+                or_(VerificationEmailOutbox.next_attempt_at.is_(None),
+                    VerificationEmailOutbox.next_attempt_at <= now),
+                or_(VerificationEmailOutbox.claimed_until.is_(None),
+                    VerificationEmailOutbox.claimed_until <= now),
+            )
+            .order_by(VerificationEmailOutbox.created_at.asc())
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+        if row is None:
+            return None
+        claim_token = uuid.uuid4()
+        row.claim_token = claim_token
+        row.claimed_until = now + timedelta(seconds=lease_seconds)
+        payload = (row.id, claim_token, row.recipient, row.token_ciphertext)
+        await db.commit()
+        return payload
+
+
+async def _finish_claim(row_id, claim_token, *, delivered: bool, error_type: str | None = None) -> str:
+    from app.db import SessionLocal
+    async with SessionLocal() as db:
+        row = await db.scalar(
+            select(VerificationEmailOutbox)
+            .where(
+                VerificationEmailOutbox.id == row_id,
+                VerificationEmailOutbox.claim_token == claim_token,
+            )
+            .with_for_update()
+        )
+        if row is None:
+            return "claim_lost"
+        now = datetime.now(timezone.utc)
+        row.claim_token = None
+        row.claimed_until = None
+        if delivered:
+            row.status = "delivered"
+            row.delivered_at = now
+            row.token_ciphertext = ""
+            row.last_error = None
+            outcome = "delivered"
+        else:
+            row.attempts += 1
+            row.last_error = (error_type or "DeliveryError")[:500]
+            if row.attempts >= 5:
+                row.status = "dead_letter"
+                row.token_ciphertext = ""
+                row.next_attempt_at = None
+                outcome = "dead_letter"
+            else:
+                row.status = "retry"
+                row.next_attempt_at = now + timedelta(
+                    seconds=min(3600, 30 * 2 ** (row.attempts - 1))
+                )
+                outcome = "retry"
+        await db.commit()
+        return outcome
+
+
+async def process_verification_email_batch(batch_size: int = 20) -> dict[str, int]:
     from app.services.message_providers import SMTPEmailProvider
+    if batch_size < 1 or batch_size > 500:
+        raise ValueError("batch_size must be between 1 and 500")
     counts: dict[str, int] = {}
     for _ in range(batch_size):
-        async with SessionLocal() as db:
-            now = datetime.now(timezone.utc)
-            row = await db.scalar(
-                select(VerificationEmailOutbox)
-                .where(
-                    VerificationEmailOutbox.status.in_({"queued", "retry"}),
-                    or_(VerificationEmailOutbox.next_attempt_at.is_(None), VerificationEmailOutbox.next_attempt_at <= now),
-                )
-                .order_by(VerificationEmailOutbox.created_at.asc())
-                .limit(1)
-                .with_for_update(skip_locked=True)
+        claimed = await _claim_one()
+        if claimed is None:
+            break
+        row_id, claim_token, recipient, ciphertext = claimed
+        try:
+            token = decrypt_verification_token(ciphertext)
+            body = (
+                f"Verification token: {token}\n\n"
+                "Use this token at the authenticated verification endpoint. "
+                "It expires soon and can be used once."
             )
-            if row is None:
-                break
-            try:
-                token = decrypt_verification_token(row.token_ciphertext)
-                body = f"Verification token: {token}\n\nUse this token at the authenticated verification endpoint. It expires soon and can be used once."
-                await SMTPEmailProvider().send(row.recipient, "WEBNEXA email verification", body)
-                row.status = "delivered"
-                row.delivered_at = datetime.now(timezone.utc)
-                row.token_ciphertext = ""
-                row.last_error = None
-                await db.commit()
-                counts["delivered"] = counts.get("delivered", 0) + 1
-            except Exception as exc:
-                row.attempts += 1
-                row.last_error = type(exc).__name__[:500]
-                if row.attempts >= 5:
-                    row.status = "dead_letter"
-                    row.token_ciphertext = ""
-                    row.next_attempt_at = None
-                    counts["dead_letter"] = counts.get("dead_letter", 0) + 1
-                else:
-                    row.status = "retry"
-                    row.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=min(3600, 30 * 2 ** (row.attempts - 1)))
-                    counts["retry"] = counts.get("retry", 0) + 1
-                await db.commit()
+            await SMTPEmailProvider().send(
+                recipient, "WEBNEXA email verification", body
+            )
+            outcome = await _finish_claim(row_id, claim_token, delivered=True)
+        except Exception as exc:
+            outcome = await _finish_claim(
+                row_id, claim_token, delivered=False, error_type=type(exc).__name__
+            )
+        counts[outcome] = counts.get(outcome, 0) + 1
     return counts
