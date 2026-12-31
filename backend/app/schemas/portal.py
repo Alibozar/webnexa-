@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing import Annotated
@@ -28,8 +28,8 @@ class PortalProjectRead(BaseModel):
     name: str
     description: str | None
     status: str
-    start_date: object | None
-    due_date: object | None
+    start_date: date | None
+    due_date: date | None
 
 class PortalOrderRead(BaseModel):
     id: UUID
@@ -38,4 +38,4 @@ class PortalOrderRead(BaseModel):
     title: str
     description: str | None
     status: str
-    due_date: object | None
+    due_date: date | None
