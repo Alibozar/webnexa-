@@ -1,7 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOW = (ROOT / ".github/workflows/phase32-postgres-outbox-ci.yml").read_text()
+WORKFLOW = (ROOT.parent / ".github/workflows/phase32-postgres-outbox-ci.yml").read_text()
 
 def test_ci_uses_disposable_postgres_service():
     assert "image: postgres:16" in WORKFLOW
