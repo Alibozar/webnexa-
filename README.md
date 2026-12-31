@@ -11,7 +11,7 @@ WEBNEXA is a trilingual web-studio platform and internal operations system.
 - FastAPI, SQLAlchemy 2 async, PostgreSQL, Alembic
 - Lead intake, authentication/RBAC, CRM, projects, finance/billing, contracts, delivery, client portal, document metadata and notifications.
 - Notification preferences support in-app, email and Telegram opt-in flags plus Uzbek/Russian/English locale.
-- Email and Telegram delivery remains inactive; preferences do not verify destinations or send messages.
+- Email/Telegram delivery has a fail-closed dispatcher requiring user opt-in and verified destinations; no verification flow or continuously running worker is connected yet.
 
 ## Local development
 Requires Node.js 20.9+ for frontend and Python dependencies listed in backend/requirements.txt for API. Install dependencies and configure backend/.env from backend/.env.example before local use.
