@@ -10,6 +10,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     jwt_secret_key: str = ""
     jwt_access_token_minutes: int = 30
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    email_from: str = ""
+    telegram_bot_token: str = ""
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
     @property
     def cors_origin_list(self) -> list[str]:
