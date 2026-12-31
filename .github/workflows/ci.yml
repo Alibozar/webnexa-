@@ -15,6 +15,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  skills-docs:
+    name: Skills documentation validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Skills modules
+        run: python scripts/validate_skills.py
+
   backend-tests:
     name: Backend tests (Python 3.12 + PostgreSQL 16)
     runs-on: ubuntu-latest
