@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import hmac
 from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.config import settings
@@ -18,6 +18,13 @@ MAX_REQUESTS_PER_WINDOW = 3
 
 
 async def _enforce_request_limit(db: AsyncSession, actor: User, channel: str) -> None:
+    # Serialize requests for the same user/channel until the caller commits or rolls back.
+    # PostgreSQL transaction-scoped advisory locks prevent concurrent count-then-insert races.
+    lock_key = f"notification-verification:{actor.id}:{channel}"
+    await db.execute(
+        sql_text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+        {"lock_key": lock_key},
+    )
     since = datetime.now(timezone.utc) - REQUEST_WINDOW
     count = await db.scalar(
         select(func.count(NotificationVerificationChallenge.id)).where(
