@@ -37,10 +37,11 @@ async def notification_sessions(monkeypatch):
         if created_ids:
             await db.execute(delete(Notification).where(Notification.id.in_(created_ids)))
         if created_user_ids:
-            await db.execute(
-                text("DELETE FROM users WHERE id = ANY(:ids)"),
-                {"ids": created_user_ids},
-            )
+            for user_id in created_user_ids:
+                await db.execute(
+                    text("DELETE FROM users WHERE id = :user_id"),
+                    {"user_id": user_id},
+                )
         await db.commit()
     await engine.dispose()
 
