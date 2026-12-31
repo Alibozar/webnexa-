@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.api.routes import health, leads, auth, crm, projects, finance, delivery, portal, documents
+from app.api.routes import health, leads, auth, crm, projects, finance, delivery, portal, documents, notifications
 
 app = FastAPI(
     title=settings.app_name,
@@ -16,7 +16,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["Content-Type", "Authorization", "Idempotency-Key"],
 )
-for router in (health.router, leads.router, auth.router, crm.router, projects.router, finance.router, delivery.router, portal.router, documents.router):
+for router in (health.router, leads.router, auth.router, crm.router, projects.router, finance.router, delivery.router, portal.router, documents.router, notifications.router):
     app.include_router(router, prefix=settings.api_v1_prefix)
 
 @app.get("/", include_in_schema=False)
