@@ -1,0 +1,3 @@
+import Link from "next/link";
+import { messages,type Locale } from "@/lib/content";
+export function SiteFooter({locale}:{locale:Locale}){return <footer className="site-footer"><div className="container"><div className="logo"><span className="logo-mark" aria-hidden="true">W</span> WEBNEXA</div><p>{messages[locale].footer}</p><small>© {new Date().getFullYear()} WEBNEXA. All rights reserved.</small><p><Link href={`/${locale}/contact`}>Contact</Link></p></div></footer>;}
