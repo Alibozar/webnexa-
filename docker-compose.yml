@@ -86,6 +86,12 @@ services:
       api:
         condition: service_started
     command: ["python", "-m", "app.services.notification_delivery_worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib,time,sys; p=pathlib.Path('/tmp/webnexa-worker-health'); sys.exit(0 if p.exists() and time.time()-float(p.read_text()) < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks: [internal]
 
   project-event-worker:
@@ -109,6 +115,12 @@ services:
       api:
         condition: service_started
     command: ["python", "-m", "app.services.project_event_worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib,time,sys; p=pathlib.Path('/tmp/webnexa-worker-health'); sys.exit(0 if p.exists() and time.time()-float(p.read_text()) < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks: [internal]
 
   verification-email-worker:
@@ -139,6 +151,12 @@ services:
       api:
         condition: service_started
     command: ["python", "-m", "app.services.verification_email_worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib,time,sys; p=pathlib.Path('/tmp/webnexa-worker-health'); sys.exit(0 if p.exists() and time.time()-float(p.read_text()) < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks: [internal]
 
   web:
