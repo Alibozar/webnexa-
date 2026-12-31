@@ -103,3 +103,21 @@ Kod ishlab chiqishdan oldin alohida texnik dizayn qarori talab qilinadi:
 **Production:** tekshirilmagan va o'zgartirilmagan.  
 **Qolgan ish:** chuqur runtime/import audit, test qamrovini kengaytirish, arxitektura va biznes talablari bilan moslashtirish.
 
+
+
+## 9. Chuqurroq modul tekshiruvi — qo'shimcha dalillar
+
+Qo'shimcha ravishda Phase 21–25, Phase 27–28 va ularning testlari/manba fayllari ko'rib chiqildi.
+
+- Phase 21 `operational_posting.py` `.models` va `.journal_controls` modullarini import qiladi. Repositoryda Phase 21 katalogi ichida `models.py`, `journal_controls.py` va `database.py` yo'q; `models_phase21_snippet.py` esa faqat model snippet ekanini o'z docstringida bildiradi. Phase 21 testi ham `app.database` va `app.models` import qiladi. Demak, bu bosqich to'liq mustaqil ishga tushadigan paket emas, host ilovaga qo'shilishi ko'zlangan integratsiya namunasi.
+- Phase 21 Alembic migratsiyasi `0010_receivables_payables` revisioniga bog'langan, lekin shu repository daraxtida `0010` migratsiyasi va Alembic environment ko'rinmaydi. Migratsiya zanjiri bu repositoryning o'zida to'liq emas.
+- Phase 22 README/hujjati authenticated API endpoint qo'shilganini aytadi, lekin Phase 22 katalogida endpoint routeri, Pydantic schema yoki route implementation fayli yo'q. Hujjatdagi endpointning haqiqiy runtime mavjudligi tasdiqlanmadi.
+- Phase 23 `supplier_ledger_integration.py` nisbiy `.ledger_posting` importiga bog'langan, ammo ushbu katalogda `ledger_posting.py` topilmadi.
+- Phase 24 `app.ledger_posting` moduliga bog'langan; repositoryda ushbu importni to'liq qondiradigan umumiy host application paketi aniqlanmadi.
+- Phase 25 transportni tashqaridan inject qiladi; bu yaxshi ajratish, biroq haqiqiy HTTP client, auth token lifecycle, timeout, TLS, retry policy va production endpoint konfiguratsiyasi ushbu modulda yo'q.
+- Phase 27–30 outbox worker/repository/runtime mantiqlarini bosqichma-bosqich qo'shadi. Phase 29 README static testlar PostgreSQL locking, isolation, worker crash yoki haqiqiy posting API ni tekshirmasligini ochiq qayd etadi.
+- Phase 31 alohida PostgreSQL integration test kitini beradi; Phase 32 workflow uni CI da ishga tushirgan. Bu testlar outbox concurrency/lease/idempotency qismini tekshiradi, lekin WEBNEXA sayt/CRM funksiyalarini emas.
+
+### Qo'shimcha baho
+
+Mavjud kodni “tayyor backend” deb ta'riflash noto'g'ri bo'ladi. To'g'ri ta'rif: ayrim moliyaviy posting/outbox vazifalari uchun host ilovaga integratsiya qilinishi ko'zlangan Python modullari va alohida test harness. Ularni yangi WEBNEXA CRM domeniga ulashdan oldin import contract, model ownership, transaction boundary, migration lineage va API auth chegaralari birlashtirilishi kerak.
