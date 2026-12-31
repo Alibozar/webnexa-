@@ -2,11 +2,11 @@
 import asyncio
 import logging
 from datetime import datetime, timezone
+from sqlalchemy import or_, select
 from app.core.config import settings
 from app.db import SessionLocal
 from app.models.notifications import Notification
 from app.services.notification_delivery import deliver_notification
-from sqlalchemy import or_, select
 
 logger = logging.getLogger("webnexa.notification_worker")
 
@@ -15,21 +15,26 @@ async def process_notification_batch(batch_size: int | None = None) -> dict[str,
     if size < 1 or size > 500:
         raise ValueError("batch_size must be between 1 and 500")
     counts: dict[str, int] = {}
-    async with SessionLocal() as db:
-        now = datetime.now(timezone.utc)
-        result = await db.execute(
-            select(Notification.id)
-            .where(
-                Notification.channel.in_({"email", "telegram"}),
-                Notification.status.in_({"queued", "retry"}),
-                or_(Notification.next_attempt_at.is_(None), Notification.next_attempt_at <= now),
+    # Claim and process one row per transaction. This keeps only one row lock
+    # held while the provider call is in progress and avoids releasing a batch
+    # of unprocessed locks when deliver_notification commits.
+    for _ in range(size):
+        async with SessionLocal() as db:
+            now = datetime.now(timezone.utc)
+            result = await db.execute(
+                select(Notification.id)
+                .where(
+                    Notification.channel.in_({"email", "telegram"}),
+                    Notification.status.in_({"queued", "retry"}),
+                    or_(Notification.next_attempt_at.is_(None), Notification.next_attempt_at <= now),
+                )
+                .order_by(Notification.created_at.asc())
+                .limit(1)
+                .with_for_update(skip_locked=True)
             )
-            .order_by(Notification.created_at.asc())
-            .limit(size)
-            .with_for_update(skip_locked=True)
-        )
-        notification_ids = list(result.scalars().all())
-        for notification_id in notification_ids:
+            notification_id = result.scalar_one_or_none()
+            if notification_id is None:
+                break
             try:
                 outcome = await deliver_notification(db, notification_id)
                 counts[outcome] = counts.get(outcome, 0) + 1
