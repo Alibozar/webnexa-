@@ -65,3 +65,10 @@ FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client po
 - Workflow notifications are inserted in the same database transaction as the state change.
 - Per-recipient event keys have a unique database constraint (migration `0011_notification_event_keys`) to prevent duplicate records for repeated event keys.
 - These are in-app notifications only. Email/Telegram, scheduled invoice reminders, quote-expiry jobs and background delivery workers are not active.
+
+## Email and Telegram provider adapters (Phase 17)
+- Optional SMTP and Telegram Bot API adapters are available in `app.services.message_providers`.
+- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS`, `EMAIL_FROM`, or `TELEGRAM_BOT_TOKEN` through the runtime environment.
+- Empty provider credentials cause a safe `ProviderNotConfigured` error.
+- Adapters are not automatically invoked by API routes or a background worker. No outbound messages are sent merely by creating an in-app notification.
+- Verified destinations, consent/preferences, localized templates, rate limiting, retries/dead-letter handling and delivery audit remain required before production activation.
