@@ -1,7 +1,7 @@
 # WEBNEXA — Technical Debt, Architecture Gap Analysis va Final Remediation Roadmap
 
 **Hujjat ID:** WEBNEXA-ARCH-GAP-001  
-**Holat:** Audit sintezi va remediation rejasi  
+**Holat:** Audit sintezi va yangilangan remediation rejasi (CI evidence: 2026-12-31)  
 **Branch:** `fix/audit-remediation-2026-12`  
 **Asos:** Branchdagi amaldagi kod, README va 12–21-bosqich arxitektura hujjatlari.
 
@@ -9,7 +9,7 @@
 
 WEBNEXA hozirgi holatda Next.js frontend, FastAPI modular monolith backend, PostgreSQL va Docker Compose asosidagi dasturiy poydevor. Repozitoriyda CRM, project, finance, document metadata, notification va client portal funksiyalari uchun kod hamda arxitektura hujjatlari bor.
 
-Biroq arxitektura hujjatlarining mavjudligi implementatsiya, test, production integratsiyasi yoki operatsion tayyorgarlik bajarilganini anglatmaydi. README production DB, payment gateway, email/Telegram account va object storage ulanmaganini bildiradi. Comprehensive automated tests, worker supervision, alerting, operator audit trail va abuse rate limits hali outstanding deb ko‘rsatilgan.
+Biroq arxitektura hujjatlarining mavjudligi implementatsiya, test, production integratsiyasi yoki operatsion tayyorgarlik bajarilganini anglatmaydi. README production DB, payment gateway, email/Telegram account va object storage ulanmaganini bildiradi. Backend test suite va boshlang‘ich GitHub Actions CI endi mavjud. 2026-12-31 dagi CI run #3 da backend 78 ta testdan o‘tdi, frontend ESLint va production build muvaffaqiyatli yakunlandi. Biroq worker supervision, alerting, operator audit trail, frontend/E2E/security/load test qamrovi va production integratsiyalari hali to‘liq tasdiqlanmagan.
 
 **Umumiy qaror: production release — NO-GO.** Avval P0 xavflar yopilishi va dalillar bilan qayta tekshirilishi kerak.
 
@@ -44,7 +44,7 @@ Dalil darajalari:
 | Authentication | JWT HS256, password hashing, RBAC | JWT secret production’da kuchli va alohida sozlanishi kerak |
 | Documents | Metadata/version modeli | Production object storage ulanmagan |
 | Notifications | In-app/email/Telegram yo‘nalishlari | Tashqi account va webhook registration production’da ulanmagan |
-| CI/CD | Arxitektura taklifi | CI workflow mavjudligi tasdiqlanmagan |
+| CI/CD | GitHub Actions workflow mavjud | Run #3: backend 78 passed; frontend lint/build passed; E2E/security gates hali yo‘q |
 | Monitoring | Arxitektura talablari | Amaliy metrics/dashboard/alerts tasdiqlanmagan |
 | Backup | DR strategiyasi hujjatlangan | Backup job va restore drill tasdiqlanmagan |
 | Scaling | Capacity strategiyasi hujjatlangan | Load test, benchmark, autoscaling mavjudligi tasdiqlanmagan |
@@ -53,7 +53,7 @@ Dalil darajalari:
 
 | ID | Muammo / qarz | Ta’sir | Ustuvorlik | Qabul mezoni |
 |---|---|---|---|---|
-| TD-01 | Automated test suite va CI dalili yo‘q | Regression va release xavfi | P0 | CI’da frontend/backend testlar yashil |
+| TD-01 | CI bazaviy testlari yashil, ammo test qamrovi to‘liq emas | Regression va release xavfi | P0/P1 | Backend 78 test + frontend lint/build yashil; E2E, security, migration va coverage gate’lari qo‘shilishi kerak |
 | TD-02 | Production secrets va environment boshqaruvi tasdiqlanmagan | Account/data compromise | P0 | Secret scan, secret manager, rotation runbook |
 | TD-03 | Privacy/legal approval ochiq | Shaxsiy ma’lumotlarni noqonuniy qayta ishlash xavfi | P0 | Vakolatli legal approval va privacy jarayonlari |
 | TD-04 | Backup/restore amaliyoti tasdiqlanmagan | Data loss | P0 | Off-site encrypted backup va muvaffaqiyatli restore drill |
@@ -76,12 +76,12 @@ Dalil darajalari:
 
 ### P0 — Production blocker’lar
 
-**P0.1 — Test va CI asosini yaratish**
-- Frontend test runner va testlar.
-- Backend pytest, test DB va fixture’lar.
-- Unit, integration, API contract va E2E.
-- GitHub Actions: lint, type/static check, tests, build.
-- PR branch protection va required checks.
+**P0.1 — Test va CI asosini mustahkamlash**
+- Bajarildi: GitHub Actions CI workflow yaratildi.
+- Bajarildi: Python 3.12 + PostgreSQL 16 muhitida backend testlari; run #3 da 78 passed.
+- Bajarildi: frontend ESLint va production build; run #3 da ikkalasi ham muvaffaqiyatli.
+- Ochiq: frontend unit/component test runner, browser E2E, API contract, migration checks, security/dependency scanning, coverage reporting va branch protection required checks.
+- CI run #3: https://github.com/Alibozar/webnexa-/actions/runs/52948575855
 
 **P0.2 — Security/secrets**
 - Secret scanning va Git history review.
@@ -164,7 +164,7 @@ Har bir remediation uchun:
 
 ## 8. Release qarori
 
-**Hozirgi qaror: NO-GO.**
+**Hozirgi qaror: NO-GO.** CI bazaviy gate’lari yashil bo‘lsa-da, bu production release uchun yetarli emas.
 
 Go qarori faqat:
 1. Barcha P0 bandlar yopilgan;
@@ -186,4 +186,4 @@ Go qarori faqat:
 
 ## 10. Amalga oshirish chegarasi
 
-Ushbu commit audit sintezi va roadmap hujjatini qo‘shadi. Hech qanday kod, DB schema, test, CI workflow, server, secrets, DNS, backup job yoki production deployment o‘zgartirilmadi. PR #1 draft holatida qoladi. Hujjatdagi NO-GO qarori mavjud repo dalillariga asoslangan; yangi test va approval dalillari kelganda yangilanishi kerak.
+Ushbu yangilanish CI run #3 dalillari asosida audit sintezi va roadmap matnini aniqlashtiradi. CI workflow va Python import-path tuzatishi oldingi commitlarda qo‘shilgan; ushbu hujjat yangilanishida kod, DB schema, server, secrets, DNS, backup job yoki production deployment o‘zgartirilmadi. PR #1 draft holatida qoladi. Hujjatdagi NO-GO qarori mavjud repo dalillariga asoslangan; yangi test va approval dalillari kelganda yangilanishi kerak.
