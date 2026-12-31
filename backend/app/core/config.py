@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://webnexa:change-me@localhost:5432/webnexa"
     cors_origins: str = "http://localhost:3000"
     log_level: str = "INFO"
+    jwt_secret_key: str = ""
+    jwt_access_token_minutes: int = 30
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
     @property
     def cors_origin_list(self) -> list[str]:
