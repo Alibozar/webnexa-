@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     telegram_bot_username: str = ""
     telegram_webhook_secret: str = ""
     notification_verification_minutes: int = 15
+    notification_worker_poll_seconds: float = 3.0
+    notification_worker_batch_size: int = 25
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
     @property
     def cors_origin_list(self) -> list[str]:
