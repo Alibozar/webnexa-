@@ -33,21 +33,29 @@ def _require_finance_manager(actor: User) -> None:
         raise HTTPException(status_code=403, detail="Only finance managers can perform this action")
 
 
+async def _validate_client_project(db: AsyncSession, client_id: UUID, project_id: UUID | None) -> Project | None:
+    if await db.get(Client, client_id) is None:
+        raise HTTPException(status_code=422, detail="Client does not exist")
+    if project_id is None:
+        return None
+    project = await db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status_code=422, detail="Project does not exist")
+    if project.client_id != client_id:
+        raise HTTPException(status_code=409, detail="Project does not belong to the selected client")
+    return project
+
+
 @router.post("/quotes", response_model=QuoteRead, status_code=status.HTTP_201_CREATED)
 async def create_quote(
     payload: QuoteCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     actor: Annotated[User, Depends(require_permission(Permission.FINANCE_WRITE))],
 ):
-    if await db.get(Client, payload.client_id) is None:
-        raise HTTPException(status_code=422, detail="Client does not exist")
-    if payload.project_id is not None and await db.get(Project, payload.project_id) is None:
-        raise HTTPException(status_code=422, detail="Project does not exist")
+    await _validate_client_project(db, payload.client_id, payload.project_id)
     if payload.valid_until and payload.valid_until < date.today():
         raise HTTPException(status_code=422, detail="Quote validity date cannot be in the past")
-    subtotal = sum(
-        (item.quantity * item.unit_price for item in payload.items), Decimal("0")
-    ).quantize(Decimal("0.01"))
+    subtotal = sum((item.quantity * item.unit_price for item in payload.items), Decimal("0")).quantize(Decimal("0.01"))
     quote = Quote(
         client_id=payload.client_id, project_id=payload.project_id,
         number=payload.number, currency=payload.currency, subtotal=subtotal,
@@ -95,10 +103,7 @@ async def create_invoice(
     actor: Annotated[User, Depends(require_permission(Permission.FINANCE_WRITE))],
 ):
     _require_finance_manager(actor)
-    if await db.get(Client, payload.client_id) is None:
-        raise HTTPException(status_code=422, detail="Client does not exist")
-    if payload.project_id is not None and await db.get(Project, payload.project_id) is None:
-        raise HTTPException(status_code=422, detail="Project does not exist")
+    await _validate_client_project(db, payload.client_id, payload.project_id)
     quote = None
     if payload.quote_id is not None:
         quote = await db.scalar(select(Quote).where(Quote.id == payload.quote_id).with_for_update())
@@ -106,6 +111,8 @@ async def create_invoice(
             raise HTTPException(status_code=422, detail="Invoice requires an accepted quote")
         if quote.client_id != payload.client_id or quote.currency != payload.currency:
             raise HTTPException(status_code=409, detail="Quote client or currency does not match")
+        if quote.project_id != payload.project_id:
+            raise HTTPException(status_code=409, detail="Invoice project must match the accepted quote")
         if payload.subtotal != quote.subtotal or payload.tax_amount != quote.tax_amount:
             raise HTTPException(status_code=409, detail="Invoice amounts must match the accepted quote")
     if payload.due_on and payload.due_on < date.today():
