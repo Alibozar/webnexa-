@@ -11,7 +11,7 @@ FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client po
 
 ## Authentication and security
 - Passwords use Argon2; JWT access tokens use HS256 and expire after 30 minutes by default.
-- Refresh-token rotation, password reset, MFA, login rate limiting, account lockout, session revocation and persistent audit events are not implemented.
+- Refresh-token rotation, password reset, MFA, login rate limiting, account lockout, session revocation and persistent general audit events are not implemented.
 - Public lead intake has no rate limiter, CAPTCHA, bot detection, request-size limit or abuse monitoring. Do not expose publicly until added.
 - No production database has been created or migrated. Never commit a real .env or credentials.
 - Tests, migrations, database connection and API runtime checks have not been executed in this implementation environment.
@@ -44,6 +44,13 @@ FastAPI backend scaffold for the WEBNEXA public site, CRM, finance and client po
 - `GET /api/v1/portal/projects/{project_id}/contracts` — sent/accepted contracts only.
 - `GET/POST /api/v1/portal/projects/{project_id}/comments`
 - Portal project access is filtered by both project ID and the authenticated user's client ID. The client role has no staff finance, CRM or project-management permissions.
-- Apply migration `0008_client_portal` using `alembic upgrade head`.
-- File upload/download is deliberately not enabled. Secure object storage, malware scanning, file validation, signed URLs, retention and access audit must be implemented before client documents are exchanged.
+- Apply migration `0008_client_portal` as part of `alembic upgrade head`.
+
+## Secure document metadata (Phase 14)
+- `POST /api/v1/documents/projects/{project_id}` — staff creates project document metadata.
+- `POST /api/v1/documents/{document_id}/versions` — staff registers an immutable version intent (declared MIME, size and SHA-256).
+- `GET /api/v1/documents/projects/{project_id}` — authenticated client sees only available documents belonging to their own project.
+- Apply migration `0009_document_management` as part of `alembic upgrade head`.
+- This phase does not upload bytes, connect object storage, run malware scanning, or issue download URLs. Version intents remain `awaiting_storage`, so no files are exposed to clients. Declared metadata is untrusted until independently verified.
+- Before enabling file exchange, implement private object storage, one-time upload authorization, content/magic-byte validation, malware quarantine/scanning, trusted scan worker, signed downloads, encryption and retention.
 - Portal invitations, password reset, MFA, notification delivery and client-side frontend are not implemented.
