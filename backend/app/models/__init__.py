@@ -10,10 +10,11 @@ from app.models.documents import ProjectDocument, DocumentVersion, DocumentAudit
 from app.models.notifications import Notification
 from app.models.notification_preferences import NotificationPreference
 from app.models.notification_verification import NotificationVerificationChallenge
+from app.models.login_attempt import LoginAttempt
 
 __all__ = [
     "Lead", "User", "Client", "CRMActivity", "Project", "ProjectTask",
     "Quote", "QuoteItem", "Invoice", "Payment", "Contract", "WorkOrder",
     "PortalComment", "ProjectDocument", "DocumentVersion", "DocumentAuditEvent",
-    "Notification", "NotificationPreference", "NotificationVerificationChallenge",
+    "Notification", "NotificationPreference", "NotificationVerificationChallenge", "LoginAttempt",
 ]
