@@ -11,7 +11,8 @@ WEBNEXA is a trilingual web-studio platform and internal operations system.
 - FastAPI, SQLAlchemy 2 async, PostgreSQL, Alembic
 - Lead intake, authentication/RBAC, CRM, projects, finance/billing, contracts, delivery, client portal, document metadata and notifications.
 - Notification preferences support in-app, email and Telegram opt-in flags plus Uzbek/Russian/English locale.
-- Email/Telegram delivery has a fail-closed dispatcher requiring user opt-in and verified destinations; no verification flow or continuously running worker is connected yet.
+- Email verification and Telegram deep-link challenge flows are implemented with expiring single-use tokens; Telegram webhook validates its secret header.
+- Outbound delivery dispatcher requires explicit opt-in and verified destinations. A continuously running worker and verification abuse rate limits are still outstanding.
 
 ## Local development
 Requires Node.js 20.9+ for frontend and Python dependencies listed in backend/requirements.txt for API. Install dependencies and configure backend/.env from backend/.env.example before local use.
@@ -19,8 +20,9 @@ Requires Node.js 20.9+ for frontend and Python dependencies listed in backend/re
 ## Important limitations
 - Contact form is intentionally non-submitting and does not store personal data.
 - No production database, payment gateway, email/Telegram account or object storage is connected.
+- Telegram webhook registration is not performed by this repository change.
 - Existing finance ledger/outbox modules are preserved but not yet integrated into the WEBNEXA finance routes.
-- Legal contract templates, signature provider, external channel verification, notification workers and comprehensive automated tests remain outstanding.
+- Legal contract templates, signature provider, notification worker supervision and comprehensive automated tests remain outstanding.
 - Prices are provisional and require owner approval; portfolio items are demo concepts.
 - Do not deploy, purchase domains/hosting or connect production services without separate approval.
 
