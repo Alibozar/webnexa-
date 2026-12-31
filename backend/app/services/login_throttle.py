@@ -13,6 +13,11 @@ WINDOW_SECONDS = 15 * 60
 MAX_FAILURES = 5
 COOLDOWN_SECONDS = 15 * 60
 
+
+def _utcnow() -> datetime:
+    """Clock seam for deterministic expiry tests; production uses UTC wall time."""
+    return datetime.now(timezone.utc)
+
 def _digest(raw_key: str) -> str:
     secret = settings.login_throttle_hmac_secret
     if len(secret) < 32:
@@ -25,14 +30,14 @@ def _keys(username: str, client_host: str) -> tuple[str, str]:
 
 async def is_login_blocked(db: AsyncSession, username: str, client_host: str) -> bool:
     account_key, ip_key = _keys(username, client_host)
-    now = datetime.now(timezone.utc)
+    now = _utcnow()
     result = await db.execute(
         select(LoginAttempt.blocked_until).where(LoginAttempt.key_hash.in_([account_key, ip_key]))
     )
     return any(until is not None and until > now for until in result.scalars().all())
 
 async def record_login_failure(db: AsyncSession, username: str, client_host: str) -> None:
-    now = datetime.now(timezone.utc)
+    now = _utcnow()
     for key in _keys(username, client_host):
         stmt = insert(LoginAttempt).values(
             id=uuid4(), key_hash=key, attempts=1, window_started_at=now, blocked_until=None
