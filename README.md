@@ -1,30 +1,28 @@
-# WEBNEXA frontend foundation
+# WEBNEXA frontend and backend foundation
 
-First public-site frontend scaffold.
+WEBNEXA is a trilingual web-studio platform and internal operations system.
 
-## Stack
-- Next.js App Router
-- React and TypeScript
-- Tailwind CSS v4 PostCSS integration
-- Custom CSS design tokens and responsive components
+## Frontend
+- Next.js App Router, React, TypeScript and Tailwind CSS v4
+- Locales: /uz, /ru, /en
+- Public pages: services, pricing, portfolio and contact
+
+## Backend
+- FastAPI, SQLAlchemy 2 async, PostgreSQL, Alembic
+- Lead intake, authentication/RBAC, CRM, projects, finance/billing, contracts, delivery, client portal, document metadata and notifications.
+- Notification preferences support in-app, email and Telegram opt-in flags plus Uzbek/Russian/English locale.
+- Email and Telegram delivery remains inactive; preferences do not verify destinations or send messages.
 
 ## Local development
-Requires Node.js 20.9 or later. Install dependencies with npm install, then run npm run dev. Open http://localhost:3000/uz.
+Requires Node.js 20.9+ for frontend and Python dependencies listed in backend/requirements.txt for API. Install dependencies and configure backend/.env from backend/.env.example before local use.
 
-## Routes
-- /uz, /ru, /en
-- /[locale]/services
-- /[locale]/pricing
-- /[locale]/portfolio
-- /[locale]/contact
-
-## Prototype limitations
+## Important limitations
 - Contact form is intentionally non-submitting and does not store personal data.
-- No CRM, backend API, payment, email or Telegram integration is connected.
-- Only core navigation/hero messaging is translated; other page content still needs complete UZ/RU/EN localization.
-- Price ranges are provisional and require owner approval.
-- Portfolio items are labelled demo concepts.
-- Do not deploy or connect production services without separate approval.
+- No production database, payment gateway, email/Telegram account or object storage is connected.
+- Existing finance ledger/outbox modules are preserved but not yet integrated into the WEBNEXA finance routes.
+- Legal contract templates, signature provider, external channel verification, notification workers and comprehensive automated tests remain outstanding.
+- Prices are provisional and require owner approval; portfolio items are demo concepts.
+- Do not deploy, purchase domains/hosting or connect production services without separate approval.
 
 ## Verification
-Run npm install, npm run lint and npm run build in a Node.js 20.9+ environment before release. These commands have not been run as part of this GitHub-only commit.
+Tests, database migrations and runtime flows must be run in a configured environment before release. GitHub-only changes do not imply runtime verification.
