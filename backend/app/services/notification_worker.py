@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.db import SessionLocal
 from app.models.notifications import Notification
 from app.services.notification_delivery import deliver_notification
+from app.services.verification_outbox import process_verification_email_batch
 
 logger = logging.getLogger("webnexa.notification_worker")
 
@@ -49,8 +50,9 @@ async def run_worker() -> None:
     while True:
         try:
             counts = await process_notification_batch()
-            if counts:
-                logger.info("Notification batch completed: %s", counts)
+            verification_counts = await process_verification_email_batch()
+            if counts or verification_counts:
+                logger.info("Notification batch: %s; verification email batch: %s", counts, verification_counts)
         except asyncio.CancelledError:
             raise
         except Exception:
