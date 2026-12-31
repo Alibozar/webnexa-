@@ -5,8 +5,10 @@ from app.models.activity import CRMActivity
 from app.models.project import Project, ProjectTask
 from app.models.billing import Quote, QuoteItem, Invoice, Payment
 from app.models.contracts import Contract, WorkOrder
+from app.models.portal import PortalComment
 
 __all__ = [
     "Lead", "User", "Client", "CRMActivity", "Project", "ProjectTask",
     "Quote", "QuoteItem", "Invoice", "Payment", "Contract", "WorkOrder",
+    "PortalComment",
 ]
