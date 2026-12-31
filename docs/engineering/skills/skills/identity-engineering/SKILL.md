@@ -7,6 +7,29 @@ version: 2.2
 ## Purpose
 Secure account identity, authentication factors, credentials, sessions, tokens, and recovery. Authorization is owned by RBAC.
 
+## Responsibilities
+- Own authentication entry points, credential lifecycle, token/session management, account recovery, and authentication events.
+- Coordinate authorization with RBAC and membership lifecycle with organization-user engineering.
+
+## Workflow
+1. Inventory authentication flows and trust boundaries.
+2. Inspect credential, token, session, recovery, and audit implementations.
+3. Record threats, assumptions, and acceptance criteria.
+4. Propose the smallest safe remediation.
+5. Implement only within authorized scope.
+6. Run positive and negative tests; inspect the diff.
+7. Report evidence, residual risk, and follow-up work.
+
+## Deliverables
+- Authentication flow and credential/session inventory (without secret values).
+- Threat/control matrix, test evidence, unresolved gaps, and rollout/rollback plan.
+
+## Safety
+- Never log or expose passwords, tokens, recovery codes, or secrets.
+- Never claim unverified security behavior or tests.
+- Production changes and secret rotation require explicit authorization.
+- Prefer least privilege and reversible operations.
+
 ## Scope and ownership
 Own authentication entry points, credential lifecycle, token/session management, account recovery, and authentication events. Coordinate with RBAC and organization-user engineering.
 
