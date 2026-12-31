@@ -3,11 +3,13 @@ import hmac
 from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import func, select, text as sql_text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db import get_db
 from app.models.notification_verification import NotificationVerificationChallenge
+from app.models.telegram_webhook_update import TelegramWebhookUpdate
 from app.models.user import User
 from app.schemas.notification_verification import EmailVerificationConfirm
 from app.services.message_providers import SMTPEmailProvider
@@ -111,6 +113,18 @@ async def telegram_verification_webhook(
     expected = settings.telegram_webhook_secret
     if not expected or not secret or not hmac.compare_digest(secret, expected):
         raise HTTPException(status_code=401, detail="Unauthorized webhook")
+    update_id = payload.get("update_id")
+    if isinstance(update_id, bool) or not isinstance(update_id, int) or update_id < 0:
+        raise HTTPException(status_code=400, detail="Invalid Telegram update_id")
+    claimed = await db.execute(
+        pg_insert(TelegramWebhookUpdate)
+        .values(update_id=update_id)
+        .on_conflict_do_nothing(index_elements=[TelegramWebhookUpdate.update_id])
+        .returning(TelegramWebhookUpdate.update_id)
+    )
+    if claimed.scalar_one_or_none() is None:
+        await db.rollback()
+        return {"ok": True}
     message = payload.get("message") or {}
     message_text = message.get("text") or ""
     chat = message.get("chat") or {}
