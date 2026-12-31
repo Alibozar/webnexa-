@@ -1,30 +1,103 @@
 from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user, require_permission
 from app.core.permissions import Permission
 from app.db import get_db
 from app.models.notifications import Notification
+from app.models.notification_preferences import NotificationPreference
 from app.models.user import User
-from app.schemas.notifications import NotificationCreate, NotificationRead
+from app.schemas.notifications import (
+    NotificationCreate, NotificationRead, NotificationPreferenceRead,
+    NotificationPreferenceUpdate,
+)
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 @router.get("/me", response_model=list[NotificationRead])
-async def my_notifications(db: Annotated[AsyncSession, Depends(get_db)],
-                           actor: Annotated[User, Depends(get_current_user)]):
-    result = await db.execute(select(Notification).where(Notification.recipient_id == actor.id)
-                              .order_by(Notification.created_at.desc()).limit(100))
+async def my_notifications(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    actor: Annotated[User, Depends(get_current_user)],
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    result = await db.execute(
+        select(Notification).where(Notification.recipient_id == actor.id)
+        .order_by(Notification.created_at.desc(), Notification.id.desc())
+        .limit(limit).offset(offset)
+    )
     return list(result.scalars().all())
+
+@router.get("/unread-count")
+async def unread_count(db: Annotated[AsyncSession, Depends(get_db)],
+                       actor: Annotated[User, Depends(get_current_user)]):
+    count = await db.scalar(
+        select(func.count()).select_from(Notification).where(
+            Notification.recipient_id == actor.id, Notification.is_read.is_(False)
+        )
+    )
+    return {"unread_count": count or 0}
+
+@router.patch("/read-all")
+async def mark_all_read(db: Annotated[AsyncSession, Depends(get_db)],
+                        actor: Annotated[User, Depends(get_current_user)]):
+    now = datetime.now(timezone.utc)
+    result = await db.execute(
+        update(Notification).where(
+            Notification.recipient_id == actor.id, Notification.is_read.is_(False)
+        ).values(is_read=True, read_at=now)
+    )
+    await db.commit()
+    return {"updated": result.rowcount or 0}
+
+@router.get("/preferences/me", response_model=NotificationPreferenceRead)
+async def get_my_preferences(db: Annotated[AsyncSession, Depends(get_db)],
+                             actor: Annotated[User, Depends(get_current_user)]):
+    preference = await db.scalar(
+        select(NotificationPreference).where(NotificationPreference.user_id == actor.id)
+    )
+    if preference is None:
+        preference = NotificationPreference(user_id=actor.id)
+        db.add(preference)
+        await db.commit()
+        await db.refresh(preference)
+    return preference
+
+@router.patch("/preferences/me", response_model=NotificationPreferenceRead)
+async def update_my_preferences(
+    payload: NotificationPreferenceUpdate,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    actor: Annotated[User, Depends(get_current_user)],
+):
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=400, detail="No preference changes supplied")
+    preference = await db.scalar(
+        select(NotificationPreference).where(NotificationPreference.user_id == actor.id)
+    )
+    if preference is None:
+        preference = NotificationPreference(user_id=actor.id)
+        db.add(preference)
+    now = datetime.now(timezone.utc)
+    for field, value in changes.items():
+        setattr(preference, field, value)
+        if field == "email_opt_in":
+            preference.email_consent_at = now if value else None
+        elif field == "telegram_opt_in":
+            preference.telegram_consent_at = now if value else None
+    await db.commit()
+    await db.refresh(preference)
+    return preference
 
 @router.patch("/{notification_id}/read", response_model=NotificationRead)
 async def mark_read(notification_id: UUID, db: Annotated[AsyncSession, Depends(get_db)],
                     actor: Annotated[User, Depends(get_current_user)]):
-    item = await db.scalar(select(Notification).where(Notification.id == notification_id,
-                                                       Notification.recipient_id == actor.id))
+    item = await db.scalar(select(Notification).where(
+        Notification.id == notification_id, Notification.recipient_id == actor.id
+    ))
     if item is None:
         raise HTTPException(status_code=404, detail="Notification not found")
     if not item.is_read:
