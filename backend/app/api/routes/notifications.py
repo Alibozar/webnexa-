@@ -8,6 +8,7 @@ from app.api.deps import get_current_user, require_permission
 from app.core.permissions import Permission
 from app.db import get_db
 from app.models.notifications import Notification
+from app.services.notifications import enqueue_in_app_notification
 from app.models.notification_preferences import NotificationPreference
 from app.models.user import User
 from app.schemas.notifications import (
@@ -114,9 +115,13 @@ async def create_in_app_notification(payload: NotificationCreate,
     recipient = await db.get(User, payload.recipient_id)
     if recipient is None or not recipient.is_active:
         raise HTTPException(status_code=404, detail="Active recipient not found")
-    item = Notification(recipient_id=recipient.id, channel="in_app", event_type=payload.event_type,
-                        title=payload.title.strip(), message=payload.message.strip(), status="queued")
-    db.add(item)
+    try:
+        item = await enqueue_in_app_notification(
+            db, recipient.id, payload.event_type, payload.title.strip(), payload.message.strip(),
+            event_key=payload.event_key,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="Notification event key conflict") from exc
     await db.commit()
     await db.refresh(item)
     return item

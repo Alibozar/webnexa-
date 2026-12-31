@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import require_permission
+from app.core.config import settings
 from app.core.permissions import Permission
 from app.db import get_db
 from app.models.client import Client
@@ -11,6 +12,7 @@ from app.models.lead import Lead
 from app.models.project import Project, ProjectTask
 from app.models.user import User
 from app.schemas.projects import ProjectCreate, ProjectRead, ProjectUpdate, TaskCreate, TaskRead, TaskUpdate
+from app.services.project_event_producer import enqueue_project_event
 from app.services.workflow_events import emit_workflow_notification, project_recipient_ids
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -95,15 +97,29 @@ async def update_project(
         setattr(project, key, value)
     if project.status != old_status:
         recipients = await project_recipient_ids(db, project.owner_id, project.client_id)
-        await emit_workflow_notification(db, recipient_ids=recipients,
-            event_key=f"project:{project.id}:status:{project.status}",
-            event_type="project.status_changed", title="Loyiha holati yangilandi",
-            message=f"{project.name}: yangi holat — {project.status}.")
+        if settings.project_event_outbox_enabled:
+            await enqueue_project_event(
+                db, event_type="project.status_changed.v1", aggregate_type="project",
+                aggregate_id=project.id, recipient_ids=recipients,
+                payload={"project_name": project.name, "status": project.status},
+            )
+        else:
+            await emit_workflow_notification(db, recipient_ids=recipients,
+                event_key=f"project:{project.id}:status:{project.status}",
+                event_type="project.status_changed", title="Loyiha holati yangilandi",
+                message=f"{project.name}: yangi holat — {project.status}.")
     elif project.owner_id != old_owner_id:
-        await emit_workflow_notification(db, recipient_ids=[project.owner_id],
-            event_key=f"project:{project.id}:owner:{project.owner_id}",
-            event_type="project.assigned", title="Sizga loyiha biriktirildi",
-            message=f"Sizga «{project.name}» loyihasi biriktirildi.")
+        if settings.project_event_outbox_enabled:
+            await enqueue_project_event(
+                db, event_type="project.assigned.v1", aggregate_type="project",
+                aggregate_id=project.id, recipient_ids=[project.owner_id],
+                payload={"project_name": project.name, "owner_id": str(project.owner_id)},
+            )
+        else:
+            await emit_workflow_notification(db, recipient_ids=[project.owner_id],
+                event_key=f"project:{project.id}:owner:{project.owner_id}",
+                event_type="project.assigned", title="Sizga loyiha biriktirildi",
+                message=f"Sizga «{project.name}» loyihasi biriktirildi.")
     await db.commit()
     await db.refresh(project)
     return project
@@ -144,10 +160,18 @@ async def create_task(
     db.add(task)
     await db.flush()
     if task.assignee_id:
-        await emit_workflow_notification(db, recipient_ids=[task.assignee_id],
-            event_key=f"task:{task.id}:created",
-            event_type="task.assigned", title="Yangi vazifa biriktirildi",
-            message=f"«{task.title}» vazifasi sizga biriktirildi.")
+        if settings.project_event_outbox_enabled:
+            await enqueue_project_event(
+                db, event_type="task.created_assigned.v1", aggregate_type="task",
+                aggregate_id=task.id, recipient_ids=[task.assignee_id],
+                payload={"project_id": str(project.id), "task_title": task.title,
+                         "assignee_id": str(task.assignee_id)},
+            )
+        else:
+            await emit_workflow_notification(db, recipient_ids=[task.assignee_id],
+                event_key=f"task:{task.id}:created",
+                event_type="task.assigned", title="Yangi vazifa biriktirildi",
+                message=f"«{task.title}» vazifasi sizga biriktirildi.")
     await db.commit()
     await db.refresh(task)
     return task
@@ -175,10 +199,18 @@ async def update_task(
     for key, value in changes.items():
         setattr(task, key, value)
     if task.assignee_id and task.assignee_id != old_assignee_id:
-        await emit_workflow_notification(db, recipient_ids=[task.assignee_id],
-            event_key=f"task:{task.id}:assigned:{task.assignee_id}",
-            event_type="task.assigned", title="Sizga vazifa biriktirildi",
-            message=f"«{task.title}» vazifasi sizga biriktirildi.")
+        if settings.project_event_outbox_enabled:
+            await enqueue_project_event(
+                db, event_type="task.assigned.v1", aggregate_type="task",
+                aggregate_id=task.id, recipient_ids=[task.assignee_id],
+                payload={"project_id": str(project.id), "task_title": task.title,
+                         "assignee_id": str(task.assignee_id)},
+            )
+        else:
+            await emit_workflow_notification(db, recipient_ids=[task.assignee_id],
+                event_key=f"task:{task.id}:assigned:{task.assignee_id}",
+                event_type="task.assigned", title="Sizga vazifa biriktirildi",
+                message=f"«{task.title}» vazifasi sizga biriktirildi.")
     await db.commit()
     await db.refresh(task)
     return task

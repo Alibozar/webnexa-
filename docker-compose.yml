@@ -5,7 +5,9 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -19,11 +21,32 @@ services:
     build:
       context: ./backend
     restart: unless-stopped
-    env_file: .env
     environment:
       APP_ENV: production
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      CORS_ORIGINS: ${CORS_ORIGINS}
+      APP_NAME: ${APP_NAME:-WEBNEXA API}
+      API_V1_PREFIX: ${API_V1_PREFIX:-/api/v1}
+      DB_HOST: db
+      DB_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-30}
+      JWT_ISSUER: ${JWT_ISSUER:-webnexa-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-webnexa-clients}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      NOTIFICATION_VERIFICATION_MINUTES: ${NOTIFICATION_VERIFICATION_MINUTES:-15}
+    secrets:
+      - source: postgres_password
+        target: database_password
+      - jwt_secret_key
+      - login_throttle_hmac_secret
+      - telegram_webhook_secret
+      - verification_token_encryption_key
     depends_on:
       db:
         condition: service_healthy
@@ -33,20 +56,109 @@ services:
     expose: ["8000"]
     networks: [internal]
 
-  worker:
+  notification-delivery-worker:
     build:
       context: ./backend
     restart: unless-stopped
-    env_file: .env
     environment:
       APP_ENV: production
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DB_HOST: db
+      DB_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      NOTIFICATION_WORKER_POLL_SECONDS: ${NOTIFICATION_WORKER_POLL_SECONDS:-3}
+      NOTIFICATION_WORKER_BATCH_SIZE: ${NOTIFICATION_WORKER_BATCH_SIZE:-25}
+    secrets:
+      - source: postgres_password
+        target: database_password
+      - smtp_password
+      - telegram_bot_token
     depends_on:
       db:
         condition: service_healthy
       api:
         condition: service_started
-    command: ["python", "-m", "app.services.notification_worker"]
+    command: ["python", "-m", "app.services.notification_delivery_worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib,time,sys; p=pathlib.Path('/tmp/webnexa-worker-health'); sys.exit(0 if p.exists() and time.time()-float(p.read_text()) < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks: [internal]
+
+  project-event-worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      DB_HOST: db
+      DB_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PROJECT_EVENT_WORKER_POLL_SECONDS: ${PROJECT_EVENT_WORKER_POLL_SECONDS:-3}
+      PROJECT_EVENT_WORKER_BATCH_SIZE: ${PROJECT_EVENT_WORKER_BATCH_SIZE:-25}
+    secrets:
+      - source: postgres_password
+        target: database_password
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: ["python", "-m", "app.services.project_event_worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib,time,sys; p=pathlib.Path('/tmp/webnexa-worker-health'); sys.exit(0 if p.exists() and time.time()-float(p.read_text()) < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks: [internal]
+
+  verification-email-worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      DB_HOST: db
+      DB_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      VERIFICATION_EMAIL_WORKER_POLL_SECONDS: ${VERIFICATION_EMAIL_WORKER_POLL_SECONDS:-3}
+      VERIFICATION_EMAIL_WORKER_BATCH_SIZE: ${VERIFICATION_EMAIL_WORKER_BATCH_SIZE:-20}
+    secrets:
+      - source: postgres_password
+        target: database_password
+      - smtp_password
+      - verification_token_encryption_key
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+    command: ["python", "-m", "app.services.verification_email_worker"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import pathlib,time,sys; p=pathlib.Path('/tmp/webnexa-worker-health'); sys.exit(0 if p.exists() and time.time()-float(p.read_text()) < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks: [internal]
 
   web:
@@ -62,6 +174,22 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     networks: [internal]
+
+secrets:
+  postgres_password:
+    file: ${WEBNEXA_SECRETS_DIR:-./secrets}/postgres_password
+  jwt_secret_key:
+    file: ${WEBNEXA_SECRETS_DIR:-./secrets}/jwt_secret_key
+  login_throttle_hmac_secret:
+    file: ${WEBNEXA_SECRETS_DIR:-./secrets}/login_throttle_hmac_secret
+  smtp_password:
+    file: ${WEBNEXA_SECRETS_DIR:-./secrets}/smtp_password
+  telegram_bot_token:
+    file: ${WEBNEXA_SECRETS_DIR:-./secrets}/telegram_bot_token
+  telegram_webhook_secret:
+    file: ${WEBNEXA_SECRETS_DIR:-./secrets}/telegram_webhook_secret
+  verification_token_encryption_key:
+    file: ${WEBNEXA_SECRETS_DIR:-./secrets}/verification_token_encryption_key
 
 networks:
   internal:

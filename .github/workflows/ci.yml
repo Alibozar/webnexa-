@@ -1,0 +1,117 @@
+name: WEBNEXA CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "fix/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webnexa-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  skills-docs:
+    name: Skills documentation validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Skills modules
+        run: python scripts/validate_skills.py
+
+  backend-tests:
+    name: Backend tests (Python 3.12 + PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: webnexa_test
+          POSTGRES_USER: webnexa_test
+          POSTGRES_PASSWORD: webnexa_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U webnexa_test -d webnexa_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: test
+      PYTHONPATH: ${{ github.workspace }}/backend
+      DATABASE_URL: postgresql+asyncpg://webnexa_test:webnexa_test_only@localhost:5432/webnexa_test
+      TEST_DATABASE_URL: postgresql+asyncpg://webnexa_test:webnexa_test_only@localhost:5432/webnexa_test
+      JWT_SECRET_KEY: ci-only-not-a-production-secret-32-bytes-minimum
+      LOGIN_THROTTLE_HMAC_SECRET: ci-only-throttle-secret-not-for-production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
+      - name: Run backend test suite
+        run: pytest -q --asyncio-mode=auto
+
+  backend-container:
+    name: Backend container build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build --tag webnexa-backend:ci ./backend
+      - name: Assert image runtime user is non-root
+        run: |
+          test "$(docker image inspect webnexa-backend:ci --format '{{.Config.User}}')" = "10001:10001"
+
+  compose-config:
+    name: Docker Compose configuration validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: |
+          set -eu
+          mkdir -p .ci-secrets
+          trap 'rm -rf .ci-secrets .env.ci' EXIT
+          for secret in postgres_password jwt_secret_key login_throttle_hmac_secret smtp_password telegram_bot_token telegram_webhook_secret verification_token_encryption_key; do
+            printf 'ci-only-placeholder' > ".ci-secrets/$secret"
+          done
+          cat > .env.ci <<'EOF'
+          POSTGRES_DB=webnexa_ci
+          POSTGRES_USER=webnexa_ci
+          CORS_ORIGINS=http://localhost:3000
+          WEBNEXA_SECRETS_DIR=.ci-secrets
+          EOF
+          docker compose --env-file .env.ci -f docker-compose.yml config --quiet
+
+  frontend-quality:
+    name: Frontend lint and production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install frontend dependencies
+        run: npm install --no-package-lock
+      - name: Run ESLint
+        run: npm run lint
+      - name: Build frontend
+        run: npm run build
