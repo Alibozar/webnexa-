@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     jwt_secret_key: str = ""
     jwt_access_token_minutes: int = 30
+    login_throttle_hmac_secret: str = ""
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
