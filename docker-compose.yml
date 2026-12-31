@@ -45,8 +45,8 @@ services:
         target: database_password
       - jwt_secret_key
       - login_throttle_hmac_secret
-      - smtp_password
       - telegram_webhook_secret
+      - verification_token_encryption_key
     depends_on:
       db:
         condition: service_healthy
@@ -80,6 +80,7 @@ services:
         target: database_password
       - smtp_password
       - telegram_bot_token
+      - verification_token_encryption_key
     depends_on:
       db:
         condition: service_healthy
