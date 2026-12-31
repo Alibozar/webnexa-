@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     notification_verification_minutes: int = Field(default=15, ge=1, le=1440)
     notification_worker_poll_seconds: float = Field(default=3.0, gt=0, le=300)
     notification_worker_batch_size: int = Field(default=25, ge=1, le=500)
+    project_event_outbox_enabled: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",
