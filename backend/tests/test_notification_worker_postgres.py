@@ -62,8 +62,19 @@ async def _insert_notifications(sessions, rows):
     async with sessions() as db:
         for row in rows:
             await db.execute(
-                text("INSERT INTO users (id) VALUES (:user_id)"),
-                {"user_id": row.recipient_id},
+                text(
+                    "INSERT INTO users "
+                    "(id, username, email, full_name, hashed_password, role) "
+                    "VALUES (:user_id, :username, :email, :full_name, :hashed_password, :role)"
+                ),
+                {
+                    "user_id": row.recipient_id,
+                    "username": f"worker-test-{row.recipient_id}",
+                    "email": f"worker-test-{row.recipient_id}@example.test",
+                    "full_name": "Worker Integration Test",
+                    "hashed_password": "not-a-real-password-hash",
+                    "role": "sales",
+                },
             )
         db.add_all(rows)
         await db.commit()
