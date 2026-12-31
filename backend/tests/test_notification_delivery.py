@@ -8,10 +8,7 @@ class FakeDB:
         self.item, self.recipient, self.preference = item, recipient, preference
         self.commits = 0
     async def scalar(self, statement):
-        # The notification is fetched first, then the user's preference.
-        if self.item.id == getattr(statement, "_fake_notification_id", self.item.id):
-            pass
-        # Distinguish the two select statements by their FROM table.
+        # Distinguish the notification and preference queries by their FROM table.
         table = str(statement)
         if "notifications" in table:
             return self.item
