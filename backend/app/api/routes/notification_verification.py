@@ -130,9 +130,11 @@ async def telegram_verification_webhook(
     chat = message.get("chat") or {}
     chat_id = chat.get("id")
     if not isinstance(message_text, str) or not message_text.startswith("/start ") or chat_id is None:
+        await db.commit()
         return {"ok": True}
     token = message_text.split(maxsplit=1)[1].strip()
     if not token or len(token) > 200:
+        await db.commit()
         return {"ok": True}
     challenge = await db.scalar(select(NotificationVerificationChallenge).where(
         NotificationVerificationChallenge.channel == "telegram",
@@ -141,6 +143,7 @@ async def telegram_verification_webhook(
         NotificationVerificationChallenge.expires_at > datetime.now(timezone.utc),
     ).with_for_update())
     if challenge is None:
+        await db.commit()
         return {"ok": True}
     user = await db.get(User, challenge.user_id)
     if user is None or not user.is_active:
