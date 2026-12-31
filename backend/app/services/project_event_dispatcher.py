@@ -8,6 +8,7 @@ from sqlalchemy import or_, select
 from app.db import SessionLocal
 from app.models.project_event_outbox import ProjectEventOutbox
 from app.services.notifications import enqueue_in_app_notification
+from app.services.project_event_contracts import ProjectEventEnvelopeV1
 
 logger = logging.getLogger("webnexa.project_event_dispatcher")
 MAX_ATTEMPTS = 5
@@ -15,23 +16,9 @@ LEASE_SECONDS = 120
 
 
 def _parse_event_payload(payload: object) -> tuple[list[uuid.UUID], dict]:
-    """Validate the versioned envelope before any notification writes."""
-    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int or payload["schema_version"] != 1:
-        raise ValueError("Unsupported or malformed project event envelope")
-    recipients = payload.get("recipient_ids")
-    data = payload.get("data")
-    if not isinstance(recipients, list) or not recipients or not isinstance(data, dict):
-        raise ValueError("Project event recipients or data are invalid")
-    parsed = []
-    seen = set()
-    for recipient in recipients:
-        recipient_id = uuid.UUID(str(recipient))
-        if recipient_id not in seen:
-            parsed.append(recipient_id)
-            seen.add(recipient_id)
-    if not parsed:
-        raise ValueError("Project event recipients are empty")
-    return parsed, data
+    """Validate the shared v1 contract before any notification writes."""
+    envelope = ProjectEventEnvelopeV1.model_validate(payload)
+    return envelope.unique_recipients(), envelope.data
 
 
 def _notification_content(event_type: str, data: dict) -> tuple[str, str]:
