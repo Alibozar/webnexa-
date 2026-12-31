@@ -13,9 +13,12 @@ from app.schemas.documents import DocumentCreate, DocumentVersionIntentCreate, D
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
-async def _project(db: AsyncSession, project_id: UUID) -> Project:
+async def _project(db: AsyncSession, project_id: UUID, actor: User) -> Project:
     obj = await db.get(Project, project_id)
     if obj is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if actor.role == "developer" and not actor.is_superuser and obj.owner_id != actor.id:
+        # Return 404 to avoid disclosing another team's project identifiers.
         raise HTTPException(status_code=404, detail="Project not found")
     return obj
 
@@ -31,7 +34,7 @@ async def _client_project(db: AsyncSession, project_id: UUID, actor: User) -> Pr
 async def create_document(project_id: UUID, payload: DocumentCreate,
     db: Annotated[AsyncSession, Depends(get_db)],
     actor: Annotated[User, Depends(require_permission(Permission.PROJECTS_WRITE))]):
-    await _project(db, project_id)
+    await _project(db, project_id, actor)
     doc = ProjectDocument(project_id=project_id, title=payload.title.strip(), category=payload.category, created_by=actor.id)
     db.add(doc)
     await db.flush()
@@ -47,6 +50,8 @@ async def create_version_intent(document_id: UUID, payload: DocumentVersionInten
     doc = await db.get(ProjectDocument, document_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Document not found")
+    # A developer may add versions only to documents in their own projects.
+    await _project(db, doc.project_id, actor)
     latest = await db.scalar(select(func.max(DocumentVersion.version_number)).where(DocumentVersion.document_id == document_id))
     version = DocumentVersion(document_id=document_id, version_number=(latest or 0) + 1,
         original_filename=payload.original_filename, declared_mime_type=payload.declared_mime_type,
