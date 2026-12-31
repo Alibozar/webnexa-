@@ -1,7 +1,7 @@
 """PostgreSQL integration tests for project outbox worker claiming."""
 import asyncio
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -32,30 +32,28 @@ async def outbox_sessions(monkeypatch):
     await engine.dispose()
 
 
+def _event(event_id):
+    return ProjectEventOutbox(
+        id=event_id,
+        event_type="project.assigned.v1",
+        aggregate_type="project",
+        aggregate_id=uuid4(),
+        payload={
+            "schema_version": 1,
+            "producer": "project-service",
+            "aggregate_id": str(uuid4()),
+            "recipient_ids": [str(uuid4())],
+            "data": {"project_name": "Worker lease test"},
+        },
+        status="pending",
+    )
+
+
 @pytest.mark.asyncio
 async def test_parallel_workers_claim_distinct_outbox_rows(outbox_sessions):
-    now = datetime.now(timezone.utc)
     event_ids = [uuid4(), uuid4()]
-
     async with outbox_sessions() as db:
-        db.add_all([
-            ProjectEventOutbox(
-                id=event_id,
-                event_type="project.assigned.v1",
-                aggregate_type="project",
-                aggregate_id=uuid4(),
-                payload={
-                    "schema_version": 1,
-                    "producer": "project-service",
-                    "aggregate_id": str(uuid4()),
-                    "recipient_ids": [str(uuid4())],
-                    "data": {"project_name": "Parallel claim test"},
-                },
-                status="pending",
-                created_at=now,
-            )
-            for event_id in event_ids
-        ])
+        db.add_all([_event(event_id) for event_id in event_ids])
         await db.commit()
 
     from app.services.project_event_dispatcher import _claim_project_event
@@ -70,23 +68,10 @@ async def test_parallel_workers_claim_distinct_outbox_rows(outbox_sessions):
 
 
 @pytest.mark.asyncio
-async def test_claimed_event_is_not_available_to_another_worker(outbox_sessions):
+async def test_active_lease_prevents_second_claim(outbox_sessions):
     event_id = uuid4()
     async with outbox_sessions() as db:
-        db.add(ProjectEventOutbox(
-            id=event_id,
-            event_type="project.assigned.v1",
-            aggregate_type="project",
-            aggregate_id=uuid4(),
-            payload={
-                "schema_version": 1,
-                "producer": "project-service",
-                "aggregate_id": str(uuid4()),
-                "recipient_ids": [str(uuid4())],
-                "data": {"project_name": "Lease test"},
-            },
-            status="pending",
-        ))
+        db.add(_event(event_id))
         await db.commit()
 
     from app.services.project_event_dispatcher import _claim_project_event
@@ -97,3 +82,62 @@ async def test_claimed_event_is_not_available_to_another_worker(outbox_sessions)
     assert first_claim is not None
     assert first_claim[0] == event_id
     assert second_claim is None
+
+
+@pytest.mark.asyncio
+async def test_expired_lease_can_be_reclaimed_with_new_token(outbox_sessions):
+    event_id = uuid4()
+    async with outbox_sessions() as db:
+        db.add(_event(event_id))
+        await db.commit()
+
+    from app.services.project_event_dispatcher import _claim_project_event
+
+    first_claim = await _claim_project_event()
+    assert first_claim is not None
+
+    async with outbox_sessions() as db:
+        item = await db.get(ProjectEventOutbox, event_id)
+        item.claimed_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+        await db.commit()
+
+    second_claim = await _claim_project_event()
+    assert second_claim is not None
+    assert second_claim[0] == event_id
+    assert second_claim[1] != first_claim[1]
+
+
+@pytest.mark.asyncio
+async def test_stale_claim_token_cannot_complete_reclaimed_event(outbox_sessions):
+    event_id = uuid4()
+    async with outbox_sessions() as db:
+        db.add(_event(event_id))
+        await db.commit()
+
+    from app.services.project_event_dispatcher import (
+        _claim_project_event,
+        _complete_project_event,
+    )
+
+    first_claim = await _claim_project_event()
+    assert first_claim is not None
+
+    async with outbox_sessions() as db:
+        item = await db.get(ProjectEventOutbox, event_id)
+        item.claimed_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+        await db.commit()
+
+    second_claim = await _claim_project_event()
+    assert second_claim is not None
+    assert second_claim[1] != first_claim[1]
+
+    stale_result = await _complete_project_event(event_id, first_claim[1])
+    assert stale_result == "claim_lost"
+
+    async with outbox_sessions() as db:
+        item = await db.get(ProjectEventOutbox, event_id)
+        assert item.status == "pending"
+        assert item.claim_token == second_claim[1]
+
+    fresh_result = await _complete_project_event(event_id, second_claim[1])
+    assert fresh_result == "published"
