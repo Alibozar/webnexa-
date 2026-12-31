@@ -36,7 +36,7 @@ After applying migrations, run `python -m scripts.create_owner` from backend wit
 - No production database has been created or migrated. Never commit a real .env or credentials.
 
 ## Verification
-No dependencies were installed and no tests, migration, database connection or API runtime checks were executed in this phase.
+No dependencies were installed and no tests, migration, database connection or API runtime checks were executed in the recorded implementation phases. Re-run the full suite and migrations in a disposable PostgreSQL environment before deployment.
 
 ## CRM core
 - GET /api/v1/crm/leads — list and filter leads; sales users see their assigned leads.
@@ -63,9 +63,11 @@ CRM privacy note: sales activity reads are limited to assigned leads; sales user
 
 ## Finance and billing foundation
 - POST /api/v1/finance/quotes — create a draft quote with line items and calculated totals.
-- POST /api/v1/finance/invoices — issue an invoice; linked quotes must be accepted or converted.
+- PATCH /api/v1/finance/quotes/{quote_id}/status — finance-manager transition: draft → sent → accepted/rejected; draft/sent may also be expired.
+- POST /api/v1/finance/invoices — issue an invoice; linked quotes must be accepted and are atomically marked converted.
 - GET /api/v1/finance/invoices — list invoices.
-- POST /api/v1/finance/invoices/{invoice_id}/payments — manually record a payment against an invoice.
-- GET /api/v1/finance/dashboard — operational invoice/payment totals.
-- Finance routes require finance-scoped permissions. Apply migration 0005_billing before use.
+- POST /api/v1/finance/invoices/{invoice_id}/payments — manually record a payment; optional Idempotency-Key header supports safe replay.
+- PATCH /api/v1/finance/invoices/{invoice_id}/cancel — cancel unpaid invoices only.
+- GET /api/v1/finance/dashboard — operational invoice/payment totals using aggregate queries.
+- Finance routes require finance-scoped permissions; mutations are restricted to owner/admin/accountant. Apply migration 0006_payment_idempotency before using Phase 11 features.
 - Payments are manual records only; no payment provider or accounting ledger posting is connected. Do not treat this as statutory accounting software.
